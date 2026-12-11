@@ -9,7 +9,7 @@
 [![Android](https://img.shields.io/badge/Android-10%20%E2%80%93%2015%20(API%2029%E2%80%9335)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
-[![Download APK](https://img.shields.io/badge/Download-ClearLens%20v1.0.0%20APK-38BDF8?style=for-the-badge&logo=github)](https://github.com/teakfool/ClearLens/releases/latest/download/ClearLens-v1.0.0.apk)
+[![Download APK](https://img.shields.io/badge/Download-ClearLens%20v1.0.0%20APK%20(1.8%20MB)-38BDF8?style=for-the-badge&logo=github)](https://github.com/teakfool/ClearLens/raw/main/releases/ClearLens-v1.0.0.apk)
 [![License: MIT](https://img.shields.io/badge/License-MIT-2DD4BF?style=for-the-badge)](LICENSE)
 
 <br/>
@@ -22,10 +22,11 @@
 
 ## Download APK
 
-> **Ready to install on any Android 10+ device (Pixel, Samsung One UI, OnePlus, etc.):**
+> **Ready to install on any Android 10+ device (Pixel, Samsung One UI, OnePlus, etc.) — compact R8-optimized 1.8 MB signed APK:**
 
-- **Direct APK Download:** [**`ClearLens-v1.0.0.apk`**](https://github.com/teakfool/ClearLens/releases/latest/download/ClearLens-v1.0.0.apk)
-- **All Releases & Checksums:** [GitHub Releases](https://github.com/teakfool/ClearLens/releases/latest)
+- **Direct APK Download:** [**`ClearLens-v1.0.0.apk` (1.8 MB)**](https://github.com/teakfool/ClearLens/raw/main/releases/ClearLens-v1.0.0.apk)
+- **GitHub Release Page:** [ClearLens v1.0.0 Release](https://github.com/teakfool/ClearLens/releases/tag/v1.0.0)
+- **SHA-256:** `4bbee41085da3a408a8c2196d60ae4ea982a9d5a33efbc0e64476852cf9f1cb7`
 
 ---
 
@@ -101,7 +102,7 @@ Rather than forcing you into a separate reader app, ClearLens runs as a lightwei
 
 ## Installation & Setup (Android)
 
-1. Download [**`ClearLens-v1.0.0.apk`**](https://github.com/teakfool/ClearLens/releases/latest/download/ClearLens-v1.0.0.apk) on your Android device (Android 10 / API 29 or newer).
+1. Download [**`ClearLens-v1.0.0.apk`**](https://github.com/teakfool/ClearLens/raw/main/releases/ClearLens-v1.0.0.apk) on your Android device (Android 10 / API 29 or newer).
 2. Open the downloaded `.apk` file and allow **"Install unknown apps"** for your browser or file manager if prompted.
 3. Launch **ClearLens**:
    - Dial in your eyeglass prescription (or choose a quick preset like `+2.00 Reader`) and test clarity in the **Live Reading Preview** card.
