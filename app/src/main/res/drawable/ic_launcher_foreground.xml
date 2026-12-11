@@ -1,0 +1,35 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Left eyeglass lens ring -->
+    <path
+        android:fillColor="#1A38BDF8"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="4.2"
+        android:pathData="M24,54a15,15 0 1,0 30,0a15,15 0 1,0 -30,0" />
+    <!-- Right eyeglass lens ring -->
+    <path
+        android:fillColor="#1A2DD4BF"
+        android:strokeColor="#2DD4BF"
+        android:strokeWidth="4.2"
+        android:pathData="M54,54a15,15 0 1,0 30,0a15,15 0 1,0 -30,0" />
+    <!-- Bridge -->
+    <path
+        android:strokeColor="#E2E8F0"
+        android:strokeWidth="3.6"
+        android:strokeLineCap="round"
+        android:pathData="M50,51 Q54,46 58,51" />
+    <!-- Specular highlights -->
+    <path
+        android:strokeColor="#B3FFFFFF"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M31,47 Q35,43 41,45" />
+    <path
+        android:strokeColor="#B3FFFFFF"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M61,47 Q65,43 71,45" />
+</vector>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ClearLens</string>
+    <string name="notification_channel_name">ClearLens Active Overlay</string>
+    <string name="notification_channel_desc">Persistent controls while your ClearLens vision overlay is active.</string>
+    <string name="notification_title">ClearLens Overlay Active</string>
+    <string name="notification_text">Tap the floating lens widget to adjust prescription &amp; filters on the fly.</string>
+    <string name="action_toggle">Toggle</string>
+    <string name="action_settings">Settings</string>
+    <string name="action_stop">Stop</string>
+</resources>
