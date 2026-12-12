@@ -3,44 +3,47 @@ package com.clearlens.app.data
 import android.content.Context
 import android.content.SharedPreferences
 import com.clearlens.app.engine.PrescriptionCalculator
-import com.clearlens.app.model.ColorFilterPreset
 import com.clearlens.app.model.EyeglassPrescription
-import com.clearlens.app.model.LensMode
 import com.clearlens.app.model.LensSettings
+import com.clearlens.app.model.OpticalFilterProfile
 import com.clearlens.app.model.OverlayRuntimeState
+import com.clearlens.app.model.ScrollRxMode
 import com.clearlens.app.model.VisionPreset
+import com.clearlens.app.model.WidgetDockSide
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Process-wide reactive repository synchronizing ClearLens settings and service status
- * between the MainActivity configuration dashboard and the live LensOverlayService.
+ * Process-wide reactive repository synchronizing ClearLens v2.0 settings and live service state
+ * between MainActivity, LensOverlayService, and ClearLensScrollService.
  */
 object LensSettingsRepository {
 
     private const val PREFS_NAME = "clearlens_prefs"
 
-    private const val KEY_SPHERE = "rx_sphere"
-    private const val KEY_ADD = "rx_add"
-    private const val KEY_CYL = "rx_cyl"
-    private const val KEY_AXIS = "rx_axis"
-    private const val KEY_DISTANCE = "rx_distance"
-    private const val KEY_AUTO_CAL = "auto_cal"
-    private const val KEY_MODE = "lens_mode"
-    private const val KEY_MAG = "magnification"
-    private const val KEY_SHARP = "edge_sharpening"
-    private const val KEY_CONTRAST = "contrast_boost"
-    private const val KEY_COLOR_PRESET = "color_preset"
-    private const val KEY_TINT = "tint_intensity"
-    private const val KEY_GLARE = "glare_dimming"
-    private const val KEY_APERTURE_H = "aperture_height"
-    private const val KEY_APERTURE_OPACITY = "aperture_opacity"
-    private const val KEY_APERTURE_CENTER = "aperture_center"
-    private const val KEY_WIDGET_OPACITY = "widget_opacity"
-    private const val KEY_LENS_ENABLED = "lens_enabled"
-    private const val KEY_ACTIVE_PRESET = "active_preset"
+    private const val KEY_SPHERE = "rx_sphere_v2"
+    private const val KEY_BASE_SPHERE = "rx_base_sphere_v2"
+    private const val KEY_ADD = "rx_add_v2"
+    private const val KEY_CYL = "rx_cyl_v2"
+    private const val KEY_AXIS = "rx_axis_v2"
+    private const val KEY_DISTANCE = "rx_distance_v2"
+    private const val KEY_AUTO_CAL = "auto_cal_v2"
+    private const val KEY_PROFILE = "filter_profile_v2"
+    private const val KEY_TINT = "tint_intensity_v2"
+    private const val KEY_CLARITY = "clarity_contrast_v2"
+    private const val KEY_GLARE = "glare_dimming_v2"
+    private const val KEY_VIGNETTE = "peripheral_vignette_v2"
+    private const val KEY_AXIS_GUIDE = "astig_axis_guide_v2"
+    private const val KEY_SCROLL_MODE = "scroll_rx_mode_v2"
+    private const val KEY_SCROLL_SENS = "scroll_sensitivity_v2"
+    private const val KEY_SCROLL_SPAN = "scroll_diopter_span_v2"
+    private const val KEY_DOCK_SIDE = "widget_dock_side_v2"
+    private const val KEY_WIDGET_OPACITY = "widget_opacity_v2"
+    private const val KEY_SHOW_HUD = "show_diopter_hud_v2"
+    private const val KEY_FILTER_ENABLED = "filter_enabled_v2"
+    private const val KEY_ACTIVE_PRESET = "active_preset_v2"
 
     private var prefs: SharedPreferences? = null
 
@@ -69,16 +72,18 @@ object LensSettingsRepository {
         updateSettings { current ->
             val base = current.copy(
                 prescription = preset.prescription,
-                lensMode = preset.lensMode,
-                colorPreset = preset.colorPreset,
+                baseSphereDiopters = preset.prescription.sphereDiopters,
+                filterProfile = preset.filterProfile,
                 tintIntensity = preset.tintIntensity,
                 glareDimming = preset.glareDimming,
+                peripheralVignette = preset.peripheralVignette,
                 activePresetId = preset.id,
-                isLensEnabled = true
+                isFilterEnabled = true
             )
             PrescriptionCalculator.applyCalibration(base).copy(
+                tintIntensity = preset.tintIntensity,
                 glareDimming = preset.glareDimming,
-                tintIntensity = preset.tintIntensity
+                peripheralVignette = preset.peripheralVignette
             )
         }
     }
@@ -93,61 +98,76 @@ object LensSettingsRepository {
         _runtimeState.update(transform)
     }
 
+    fun postHudBanner(message: String) {
+        _runtimeState.update {
+            it.copy(lastHudMessage = message, lastHudTimestampMs = System.currentTimeMillis())
+        }
+    }
+
     private fun loadFromPrefs(sp: SharedPreferences): LensSettings {
+        val sphere = sp.getFloat(KEY_SPHERE, 2.00f)
         val rx = EyeglassPrescription(
-            sphereDiopters = sp.getFloat(KEY_SPHERE, 1.75f),
+            sphereDiopters = sphere,
             readingAddDiopters = sp.getFloat(KEY_ADD, 0.00f),
             cylinderDiopters = sp.getFloat(KEY_CYL, 0.00f),
             axisDegrees = sp.getInt(KEY_AXIS, 90),
             readingDistanceCm = sp.getInt(KEY_DISTANCE, 33)
         )
-        val mode = sp.getString(KEY_MODE, LensMode.READING_APERTURE.name)
-            ?.let { runCatching { LensMode.valueOf(it) }.getOrNull() }
-            ?: LensMode.READING_APERTURE
+        val profile = sp.getString(KEY_PROFILE, OpticalFilterProfile.WARM_BOOK.name)
+            ?.let { runCatching { OpticalFilterProfile.valueOf(it) }.getOrNull() }
+            ?: OpticalFilterProfile.WARM_BOOK
 
-        val colorPreset = sp.getString(KEY_COLOR_PRESET, ColorFilterPreset.WARM_PAPER.name)
-            ?.let { runCatching { ColorFilterPreset.valueOf(it) }.getOrNull() }
-            ?: ColorFilterPreset.WARM_PAPER
+        val scrollMode = sp.getString(KEY_SCROLL_MODE, ScrollRxMode.APP_SCROLL_LIVE.name)
+            ?.let { runCatching { ScrollRxMode.valueOf(it) }.getOrNull() }
+            ?: ScrollRxMode.APP_SCROLL_LIVE
+
+        val dockSide = sp.getString(KEY_DOCK_SIDE, WidgetDockSide.RIGHT.name)
+            ?.let { runCatching { WidgetDockSide.valueOf(it) }.getOrNull() }
+            ?: WidgetDockSide.RIGHT
 
         return LensSettings(
             prescription = rx,
+            baseSphereDiopters = sp.getFloat(KEY_BASE_SPHERE, sphere),
             autoCalibrateFromRx = sp.getBoolean(KEY_AUTO_CAL, true),
-            lensMode = mode,
-            magnification = sp.getFloat(KEY_MAG, 1.65f),
-            edgeSharpening = sp.getFloat(KEY_SHARP, 0.48f),
-            contrastBoost = sp.getFloat(KEY_CONTRAST, 0.30f),
-            colorPreset = colorPreset,
-            tintIntensity = sp.getFloat(KEY_TINT, 0.22f),
-            glareDimming = sp.getFloat(KEY_GLARE, 0.14f),
-            apertureHeightFraction = sp.getFloat(KEY_APERTURE_H, 0.26f),
-            apertureSurroundOpacity = sp.getFloat(KEY_APERTURE_OPACITY, 0.58f),
-            apertureVerticalCenter = sp.getFloat(KEY_APERTURE_CENTER, 0.45f),
-            widgetOpacity = sp.getFloat(KEY_WIDGET_OPACITY, 0.42f),
-            isLensEnabled = sp.getBoolean(KEY_LENS_ENABLED, true),
-            activePresetId = sp.getString(KEY_ACTIVE_PRESET, "reader_standard")
+            filterProfile = profile,
+            tintIntensity = sp.getFloat(KEY_TINT, 0.24f),
+            clarityContrast = sp.getFloat(KEY_CLARITY, 0.44f),
+            glareDimming = sp.getFloat(KEY_GLARE, 0.16f),
+            peripheralVignette = sp.getFloat(KEY_VIGNETTE, 0.28f),
+            astigmatismAxisGuide = sp.getBoolean(KEY_AXIS_GUIDE, false),
+            scrollRxMode = scrollMode,
+            scrollSensitivity = sp.getFloat(KEY_SCROLL_SENS, 0.50f),
+            scrollDiopterSpan = sp.getFloat(KEY_SCROLL_SPAN, 1.50f),
+            widgetDockSide = dockSide,
+            widgetOpacity = sp.getFloat(KEY_WIDGET_OPACITY, 0.46f),
+            showDiopterHud = sp.getBoolean(KEY_SHOW_HUD, true),
+            isFilterEnabled = sp.getBoolean(KEY_FILTER_ENABLED, true),
+            activePresetId = sp.getString(KEY_ACTIVE_PRESET, "reader_everyday")
         )
     }
 
     private fun persist(s: LensSettings) {
         prefs?.edit()?.apply {
             putFloat(KEY_SPHERE, s.prescription.sphereDiopters)
+            putFloat(KEY_BASE_SPHERE, s.baseSphereDiopters)
             putFloat(KEY_ADD, s.prescription.readingAddDiopters)
             putFloat(KEY_CYL, s.prescription.cylinderDiopters)
             putInt(KEY_AXIS, s.prescription.axisDegrees)
             putInt(KEY_DISTANCE, s.prescription.readingDistanceCm)
             putBoolean(KEY_AUTO_CAL, s.autoCalibrateFromRx)
-            putString(KEY_MODE, s.lensMode.name)
-            putFloat(KEY_MAG, s.magnification)
-            putFloat(KEY_SHARP, s.edgeSharpening)
-            putFloat(KEY_CONTRAST, s.contrastBoost)
-            putString(KEY_COLOR_PRESET, s.colorPreset.name)
+            putString(KEY_PROFILE, s.filterProfile.name)
             putFloat(KEY_TINT, s.tintIntensity)
+            putFloat(KEY_CLARITY, s.clarityContrast)
             putFloat(KEY_GLARE, s.glareDimming)
-            putFloat(KEY_APERTURE_H, s.apertureHeightFraction)
-            putFloat(KEY_APERTURE_OPACITY, s.apertureSurroundOpacity)
-            putFloat(KEY_APERTURE_CENTER, s.apertureVerticalCenter)
+            putFloat(KEY_VIGNETTE, s.peripheralVignette)
+            putBoolean(KEY_AXIS_GUIDE, s.astigmatismAxisGuide)
+            putString(KEY_SCROLL_MODE, s.scrollRxMode.name)
+            putFloat(KEY_SCROLL_SENS, s.scrollSensitivity)
+            putFloat(KEY_SCROLL_SPAN, s.scrollDiopterSpan)
+            putString(KEY_DOCK_SIDE, s.widgetDockSide.name)
             putFloat(KEY_WIDGET_OPACITY, s.widgetOpacity)
-            putBoolean(KEY_LENS_ENABLED, s.isLensEnabled)
+            putBoolean(KEY_SHOW_HUD, s.showDiopterHud)
+            putBoolean(KEY_FILTER_ENABLED, s.isFilterEnabled)
             putString(KEY_ACTIVE_PRESET, s.activePresetId)
             apply()
         }

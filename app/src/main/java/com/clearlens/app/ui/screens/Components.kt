@@ -37,24 +37,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.clearlens.app.model.LensMode
+import com.clearlens.app.engine.PrescriptionCalculator
 import com.clearlens.app.model.LensSettings
-import com.clearlens.app.ui.theme.OpticalAmber
-import com.clearlens.app.ui.theme.OpticalBorder
-import com.clearlens.app.ui.theme.OpticalCyan
-import com.clearlens.app.ui.theme.OpticalSurface
-import com.clearlens.app.ui.theme.OpticalSurfaceElevated
-import com.clearlens.app.ui.theme.OpticalTeal
-import com.clearlens.app.ui.theme.OpticalTextPrimary
-import com.clearlens.app.ui.theme.OpticalTextSecondary
+import com.clearlens.app.ui.theme.AmberGold
+import com.clearlens.app.ui.theme.AmberSoft
+import com.clearlens.app.ui.theme.EmeraldDeep
+import com.clearlens.app.ui.theme.EmeraldPrimary
+import com.clearlens.app.ui.theme.EmeraldSoft
+import com.clearlens.app.ui.theme.EspressoStage
+import com.clearlens.app.ui.theme.InkPrimary
+import com.clearlens.app.ui.theme.InkSecondary
+import com.clearlens.app.ui.theme.IvoryCard
+import com.clearlens.app.ui.theme.SandBorder
+import com.clearlens.app.ui.theme.SandSurface
+import com.clearlens.app.ui.theme.StageBorder
+import com.clearlens.app.ui.theme.StageGold
+import com.clearlens.app.ui.theme.StageMint
 
 @Composable
-fun SectionCard(
+fun StudioCard(
     title: String,
     subtitle: String? = null,
     trailing: (@Composable () -> Unit)? = null,
@@ -62,9 +68,10 @@ fun SectionCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = OpticalSurface),
-        border = BorderStroke(1.dp, OpticalBorder)
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = IvoryCard),
+        border = BorderStroke(1.dp, SandBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -76,19 +83,19 @@ fun SectionCard(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
-                        color = OpticalTextPrimary
+                        color = InkPrimary
                     )
                     if (!subtitle.isNullOrBlank()) {
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = subtitle,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = OpticalTextSecondary
+                            color = InkSecondary
                         )
                     }
                 }
                 if (trailing != null) {
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     trailing()
                 }
             }
@@ -98,47 +105,27 @@ fun SectionCard(
     }
 }
 
+/**
+ * Dark Espresso Optical Stage card displaying a live full-screen filter simulation
+ * coupled directly to an interactive horizontal Diopter Precision Dial.
+ */
 @Composable
-fun LiveVisionPreviewCard(
+fun OpticalStageHeroCard(
     settings: LensSettings,
     previewEnabled: Boolean,
-    onTogglePreview: () -> Unit
+    onTogglePreview: () -> Unit,
+    onStepSphere: (Float) -> Unit,
+    onSetSphere: (Float) -> Unit
 ) {
-    val active = previewEnabled && settings.isLensEnabled
-    val tintColor = if (active) {
-        Color(
-            red = settings.colorPreset.tintRed / 255f,
-            green = settings.colorPreset.tintGreen / 255f,
-            blue = settings.colorPreset.tintBlue / 255f,
-            alpha = (settings.tintIntensity * 0.55f).coerceIn(0f, 0.5f)
-        )
-    } else {
-        Color.Transparent
-    }
-    val dimAlpha = if (active) (settings.glareDimming * 0.45f).coerceIn(0f, 0.35f) else 0f
-
-    // Scale sample text dynamically so users can test comfortable reading scale without glasses
-    val effectiveScale = if (active) {
-        if (settings.lensMode == LensMode.MAGNIFIER_LOUPE) {
-            settings.magnification.coerceIn(1.0f, 2.35f)
-        } else {
-            (1.0f + (settings.magnification - 1.0f) * 0.25f).coerceIn(1.0f, 1.45f)
-        }
-    } else {
-        1.0f
-    }
-
-    val previewWeight = if (active && (settings.edgeSharpening > 0.45f || settings.contrastBoost > 0.40f)) {
-        FontWeight.SemiBold
-    } else {
-        FontWeight.Normal
-    }
+    val renderState = PrescriptionCalculator.computeRenderState(settings)
+    val active = previewEnabled && settings.isFilterEnabled
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = OpticalSurface),
-        border = BorderStroke(1.dp, if (active) OpticalCyan.copy(alpha = 0.55f) else OpticalBorder)
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = EspressoStage),
+        border = BorderStroke(1.2.dp, StageBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -148,20 +135,24 @@ fun LiveVisionPreviewCard(
             ) {
                 Column {
                     Text(
-                        text = "Live Reading Preview",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = OpticalTextPrimary
+                        text = "FULL-SCREEN OPTICAL FILTER",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = StageGold,
+                        letterSpacing = 0.8.sp
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "${settings.prescription.formattedDiopterBadge()} • ${"%.2f".format(settings.magnification)}x • ${settings.colorPreset.displayName}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = OpticalCyan
+                        text = "${settings.prescription.formattedDiopterBadge()}  •  ${settings.filterProfile.displayName}",
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFFF6F3EC)
                     )
                 }
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (previewEnabled) OpticalCyan.copy(alpha = 0.16f) else OpticalSurfaceElevated,
-                    border = BorderStroke(1.dp, if (previewEnabled) OpticalCyan else OpticalBorder),
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (previewEnabled) StageMint.copy(alpha = 0.18f) else Color(0xFF263130),
+                    border = BorderStroke(1.dp, if (previewEnabled) StageMint else StageBorder),
                     modifier = Modifier.clickable(onClick = onTogglePreview)
                 ) {
                     Row(
@@ -171,14 +162,15 @@ fun LiveVisionPreviewCard(
                         Icon(
                             imageVector = if (previewEnabled) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
                             contentDescription = "Toggle preview",
-                            tint = if (previewEnabled) OpticalCyan else OpticalTextSecondary,
-                            modifier = Modifier.size(16.dp)
+                            tint = if (previewEnabled) StageMint else Color(0xFFA7B5B0),
+                            modifier = Modifier.size(15.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = if (previewEnabled) "Lens ON" else "Original",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (previewEnabled) OpticalCyan else OpticalTextSecondary
+                            text = if (previewEnabled) "Filter ON" else "Original",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (previewEnabled) StageMint else Color(0xFFA7B5B0)
                         )
                     }
                 }
@@ -186,82 +178,147 @@ fun LiveVisionPreviewCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Simulated phone page surface showing real-time effect of prescription settings
+            // Simulated full-screen phone reading surface showing real-time optical filter stack
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFFF6F7F9))
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFFFAF9F6))
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "LIVE SCREEN SIMULATION",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF5A6662),
+                            letterSpacing = 0.7.sp
+                        )
+                        Text(
+                            text = settings.scrollRxMode.shortName.uppercase(),
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = EmeraldPrimary
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "JAEGER READING TEST • 11 PT BODY",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF475569),
-                        letterSpacing = 0.8.sp
+                        text = "Scroll normally through articles, eBooks, or messages while ClearLens adapts the full-screen optical filter to match your comfort.",
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = if (active && settings.clarityContrast > 0.40f) FontWeight.SemiBold else FontWeight.Normal,
+                        color = Color(0xFF131A19)
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Take your reading glasses off and adjust Sphere, Zoom, and Edge Sharpness until these letters look crisp and effortless to scan.",
-                        fontSize = (12.5f * effectiveScale).sp,
-                        lineHeight = (18.5f * effectiveScale).sp,
-                        fontWeight = previewWeight,
-                        color = Color(0xFF0F172A),
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Fine print: 0.25D steps • Axis ${settings.prescription.axisDegrees}° • ${settings.prescription.readingDistanceCm} cm",
-                        fontSize = (10.5f * effectiveScale).sp,
-                        lineHeight = (15f * effectiveScale).sp,
-                        fontWeight = previewWeight,
-                        color = Color(0xFF334155),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        text = "Tint ${(settings.tintIntensity * 100).toInt()}% • Vignette ${(settings.peripheralVignette * 100).toInt()}% • Axis ${settings.prescription.axisDegrees}°",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFF4B5753)
                     )
                 }
 
-                // Optical tint veil
-                if (tintColor.alpha > 0f) {
+                if (active) {
+                    // Full-screen diopter-coupled tint
                     Box(
                         modifier = Modifier
                             .matchParentSize()
-                            .background(tintColor)
+                            .background(
+                                Color(
+                                    red = renderState.tintRed / 255f,
+                                    green = renderState.tintGreen / 255f,
+                                    blue = renderState.tintBlue / 255f,
+                                    alpha = renderState.tintAlpha
+                                )
+                            )
+                    )
+                    // Full-screen anti-glare attenuation
+                    if (renderState.glareAlpha > 0.01f) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(Color(0xFF0A100F).copy(alpha = renderState.glareAlpha * 0.75f))
+                        )
+                    }
+                    // Radial peripheral glare-reduction vignette
+                    if (renderState.vignetteAlpha > 0.02f) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Brush.radialGradient(
+                                        colorStops = arrayOf(
+                                            0.0f to Color.Transparent,
+                                            0.62f to Color(0xFF0A1412).copy(alpha = renderState.vignetteAlpha * 0.18f),
+                                            1.0f to Color(0xFF0A1412).copy(alpha = renderState.vignetteAlpha * 0.65f)
+                                        )
+                                    )
+                                )
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Interactive Horizontal Precision Diopter Dial
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFF24302E),
+                    border = BorderStroke(1.dp, StageBorder),
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clickable { onStepSphere(-0.25f) }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Remove, contentDescription = "Decrease 0.25D", tint = Color(0xFFF6F3EC))
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("-6.0D", fontSize = 10.sp, color = Color(0xFF93A39E), fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = "DIAL PRESCRIPTION (${settings.prescription.formattedDiopterBadge()})",
+                            fontSize = 10.sp,
+                            color = StageGold,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text("+4.5D", fontSize = 10.sp, color = Color(0xFF93A39E), fontWeight = FontWeight.SemiBold)
+                    }
+                    Slider(
+                        value = settings.prescription.sphereDiopters,
+                        onValueChange = onSetSphere,
+                        valueRange = -6.00f..4.50f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = StageGold,
+                            activeTrackColor = StageMint,
+                            inactiveTrackColor = Color(0xFF2E3C39)
+                        )
                     )
                 }
 
-                // Anti-glare dimming veil
-                if (dimAlpha > 0f) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(Color.Black.copy(alpha = dimAlpha))
-                    )
-                }
-
-                // Pinhole reading aperture surround preview when Aperture mode is selected
-                if (active && settings.lensMode == LensMode.READING_APERTURE) {
-                    Column(modifier = Modifier.matchParentSize()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(0.24f)
-                                .background(Color.Black.copy(alpha = settings.apertureSurroundOpacity * 0.72f))
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(0.52f)
-                                .border(1.5.dp, OpticalCyan.copy(alpha = 0.75f))
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(0.24f)
-                                .background(Color.Black.copy(alpha = settings.apertureSurroundOpacity * 0.72f))
-                        )
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFF24302E),
+                    border = BorderStroke(1.dp, StageBorder),
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clickable { onStepSphere(+0.25f) }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Add, contentDescription = "Increase 0.25D", tint = Color(0xFFF6F3EC))
                     }
                 }
             }
@@ -270,7 +327,7 @@ fun LiveVisionPreviewCard(
 }
 
 @Composable
-fun DiopterStepperTile(
+fun OptometryStepperCard(
     label: String,
     valueText: String,
     caption: String,
@@ -280,16 +337,18 @@ fun DiopterStepperTile(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(OpticalSurfaceElevated)
-            .border(1.dp, OpticalBorder, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(SandSurface)
+            .border(1.dp, SandBorder, RoundedCornerShape(16.dp))
             .padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = OpticalTextSecondary
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = InkSecondary,
+            letterSpacing = 0.5.sp
         )
         Spacer(modifier = Modifier.height(6.dp))
         Row(
@@ -300,53 +359,47 @@ fun DiopterStepperTile(
             IconButton(
                 onClick = onDecrement,
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
-                    .background(OpticalSurface)
+                    .background(IvoryCard)
+                    .border(1.dp, SandBorder, CircleShape)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Remove,
-                    contentDescription = "Decrease $label",
-                    tint = OpticalTextPrimary
-                )
+                Icon(Icons.Rounded.Remove, contentDescription = "Decrease $label", tint = EmeraldPrimary)
             }
             Text(
                 text = valueText,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = OpticalCyan
+                fontSize = 19.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = EmeraldDeep
             )
             IconButton(
                 onClick = onIncrement,
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
-                    .background(OpticalSurface)
+                    .background(IvoryCard)
+                    .border(1.dp, SandBorder, CircleShape)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = "Increase $label",
-                    tint = OpticalTextPrimary
-                )
+                Icon(Icons.Rounded.Add, contentDescription = "Increase $label", tint = EmeraldPrimary)
             }
         }
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = caption,
             fontSize = 11.sp,
-            color = OpticalTextSecondary
+            color = InkSecondary
         )
     }
 }
 
 @Composable
-fun LabeledSliderRow(
+fun StudioSliderRow(
     label: String,
     valueText: String,
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
-    accentColor: Color = OpticalCyan
+    accentColor: Color = EmeraldPrimary
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -357,8 +410,8 @@ fun LabeledSliderRow(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = OpticalTextPrimary
+                fontWeight = FontWeight.SemiBold,
+                color = InkPrimary
             )
             Text(
                 text = valueText,
@@ -373,54 +426,45 @@ fun LabeledSliderRow(
             colors = SliderDefaults.colors(
                 thumbColor = accentColor,
                 activeTrackColor = accentColor,
-                inactiveTrackColor = OpticalBorder
+                inactiveTrackColor = SandBorder
             )
         )
     }
 }
 
 @Composable
-fun OpticalInfoDialog(onDismiss: () -> Unit) {
+fun OpticalInfoDialogV2(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = OpticalSurface,
+        containerColor = IvoryCard,
         icon = {
-            Icon(
-                imageVector = Icons.Rounded.Info,
-                contentDescription = null,
-                tint = OpticalTeal
-            )
+            Icon(Icons.Rounded.Info, contentDescription = null, tint = EmeraldPrimary)
         },
         title = {
-            Text(
-                text = "How ClearLens Works",
-                color = OpticalTextPrimary,
-                fontWeight = FontWeight.Bold
-            )
+            Text("How ClearLens 2.0 Works", color = InkPrimary, fontWeight = FontWeight.ExtraBold)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "ClearLens maps your eyeglass prescription (Sphere, Reading ADD, Cylinder, Axis, and reading distance) into real-time visual-aid overlays that run above any Android app:",
-                    color = OpticalTextPrimary,
+                    text = "ClearLens 2.0 wraps your entire Android display in a touch-through optical prescription filter and lets you adapt your prescription as you scroll:",
+                    color = InkPrimary,
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(
-                    text = "• Live Magnifier Lens: Real-time optical zoom loupe with unsharp-mask edge sharpening and directional astigmatism axis clarity.\n" +
-                        "• Pinhole Reading Band: Masks peripheral glare around your active line of text to narrow pupil aperture and reduce crowding.\n" +
-                        "• Clarity & Blue-Light Filter: Touch-through warm paper, amber, high-contrast, and anti-glare filters.\n" +
-                        "• Floating Widget & Quick Menu: A translucent floating lens pill lets you adjust diopter strength and filters on the fly.",
-                    color = OpticalTextSecondary,
+                    text = "• Full-Screen Optical Filter: Covers 100% of the screen edge-to-edge with diopter-coupled spectral warmth/crispness, anti-glare attenuation, radial peripheral focus vignette, and astigmatism meridian balance.\n" +
+                        "• Scroll-Linked Prescription: Enable App-Scroll Sync so scrolling inside any app smoothly modulates your filter prescription in real time—or slide vertically on the translucent Edge Capsule or launch 1-tap Scroll-to-Tune anywhere on screen.\n" +
+                        "• Bottom-Anchored Floating Drawer: Tap the edge capsule over any app to fine-tune Rx without blocking what you're reading.",
+                    color = InkSecondary,
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = OpticalAmber.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, OpticalAmber.copy(alpha = 0.45f))
+                    color = AmberSoft,
+                    border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.55f))
                 ) {
                     Text(
-                        text = "Optical Note: A phone screen emits light from a fixed glass plane, so software overlays cannot physically refract light like prescription glass lenses. ClearLens is a visual-aid tool designed to improve readability without glasses and is not a certified medical device.",
-                        color = OpticalTextPrimary,
+                        text = "Optical Notice: Smartphone screens emit light from a fixed glass plane, so software overlays cannot physically refract light like prescription glass lenses. ClearLens is an accessibility & visual-comfort utility and is not a certified medical device.",
+                        color = Color(0xFF78350F),
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(10.dp)
@@ -430,7 +474,7 @@ fun OpticalInfoDialog(onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Got it", color = OpticalCyan, fontWeight = FontWeight.Bold)
+                Text("Got it", color = EmeraldPrimary, fontWeight = FontWeight.ExtraBold)
             }
         }
     )

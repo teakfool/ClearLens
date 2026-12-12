@@ -1,24 +1,14 @@
 package com.clearlens.app.engine
 
-import com.clearlens.app.model.ColorFilterPreset
+import com.clearlens.app.model.OpticalFilterProfile
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Pure-Kotlin real-time optical pixel processor designed for live reading loupe buffers.
- *
- * Applies:
- * 1. Radial unsharp-mask edge sharpening (3x3 neighborhood high-pass boost) to reinforce
- *    blurred text edges for presbyopic / refractive defocus compensation.
- * 2. Optional anisotropic directional sharpening aligned to the user's astigmatism axis
- *    ([cylinderDiopters] & [axisDegrees]) to emphasize directional stroke contrast.
- * 3. Linear micro-contrast expansion around mid-gray.
- * 4. Optical color temperature / blue-light tint blending and anti-glare luminance scaling.
- *
- * Operates directly on packed ARGB `IntArray` buffers so both Android Bitmap pipelines and
- * JVM unit tests can execute the exact same algorithm with zero extra allocations.
+ * Pure-Kotlin optical pixel processor supporting radial unsharp-mask edge enhancement,
+ * directional astigmatism axis sharpening, contrast expansion, and spectral tint blending.
  */
 object OpticalImageProcessor {
 
@@ -27,15 +17,11 @@ object OpticalImageProcessor {
         val contrastBoost: Float = 0.25f,
         val cylinderDiopters: Float = 0.0f,
         val axisDegrees: Int = 90,
-        val colorPreset: ColorFilterPreset = ColorFilterPreset.CLEAR_OPTIC,
+        val filterProfile: OpticalFilterProfile = OpticalFilterProfile.WARM_BOOK,
         val tintIntensity: Float = 0.0f,
         val glareDimming: Float = 0.0f
     )
 
-    /**
-     * Processes [src] ARGB pixels of dimensions [width] x [height] into [dst].
-     * [dst] must have size >= `width * height`.
-     */
     fun processPixels(
         src: IntArray,
         dst: IntArray,
@@ -53,12 +39,10 @@ object OpticalImageProcessor {
         val tintAlpha = config.tintIntensity.coerceIn(0f, 0.85f) * 0.65f
         val dimScale = 1f - config.glareDimming.coerceIn(0f, 0.70f) * 0.55f
 
-        val tintR = config.colorPreset.tintRed
-        val tintG = config.colorPreset.tintGreen
-        val tintB = config.colorPreset.tintBlue
+        val tintR = config.filterProfile.tintRed
+        val tintG = config.filterProfile.tintGreen
+        val tintB = config.filterProfile.tintBlue
 
-        // Compute directional axis unit vector for astigmatism compensation.
-        // Sharpening perpendicular to the blur meridian reinforces smeared strokes.
         val rad = Math.toRadians((config.axisDegrees % 180).toDouble())
         val cosA = abs(cos(rad)).toFloat()
         val sinA = abs(sin(rad)).toFloat()
@@ -116,14 +100,12 @@ object OpticalImageProcessor {
                     outB = cB.toFloat()
                 }
 
-                // Contrast expansion around mid-gray (128)
                 if (contrastGain > 1.005f) {
                     outR = (outR - 128f) * contrastGain + 128f
                     outG = (outG - 128f) * contrastGain + 128f
                     outB = (outB - 128f) * contrastGain + 128f
                 }
 
-                // Optical color filter tint blend
                 if (tintAlpha > 0.005f) {
                     val inv = 1f - tintAlpha
                     outR = outR * inv + tintR * tintAlpha
@@ -131,7 +113,6 @@ object OpticalImageProcessor {
                     outB = outB * inv + tintB * tintAlpha
                 }
 
-                // Anti-glare luminance scaling
                 if (dimScale < 0.995f) {
                     outR *= dimScale
                     outG *= dimScale

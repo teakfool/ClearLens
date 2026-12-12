@@ -1,6 +1,5 @@
 package com.clearlens.app.service
 
-import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -11,7 +10,9 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
@@ -20,44 +21,50 @@ import androidx.core.app.ServiceCompat
 import com.clearlens.app.R
 import com.clearlens.app.data.LensSettingsRepository
 import com.clearlens.app.engine.PrescriptionCalculator
-import com.clearlens.app.model.LensMode
+import com.clearlens.app.engine.ScrollPrescriptionEngine
 import com.clearlens.app.model.LensSettings
-import com.clearlens.app.model.VisionPreset
+import com.clearlens.app.model.OpticalFilterProfile
+import com.clearlens.app.model.OverlayRuntimeState
+import com.clearlens.app.model.ScrollRxMode
+import com.clearlens.app.model.WidgetDockSide
 import com.clearlens.app.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Core foreground overlay service powering ClearLens across all Android apps.
+ * Foreground overlay service powering ClearLens v2.0 across all Android apps.
  *
- * Manages up to four layered [WindowManager] overlays:
- * 1. [FilterOverlayView]: Full-screen touch-passthrough color filter & Pinhole Reading Band.
- * 2. [TargetReticleView] + [MagnifierLoupeView]: Real-time optical zoom & sharpening reading lens.
- * 3. [FloatingWidgetView]: Translucent, edge-snapping floating eyeglasses bubble.
- * 4. [FloatingMenuView]: Expandable on-the-fly prescription & filter quick-adjust menu.
+ * Manages:
+ * 1. [FilterOverlayView]: 100% full-screen, edge-to-edge, touch-through optical prescription filter.
+ * 2. [FloatingWidgetView]: Translucent vertical Edge Optical Capsule (tap for drawer, vertical scroll to dial Rx).
+ * 3. [FloatingMenuView]: Bottom-anchored Warm Ivory & Deep Emerald floating adjustment drawer.
+ * 4. [DiopterHudView]: Compact top HUD banner displaying live diopter changes while scrolling.
+ * 5. [ScrollTuneOverlayView]: Optional 1-tap full-screen scroll-to-tune calibration gesture sheet.
  */
 class LensOverlayService : Service() {
 
     private lateinit var windowManager: WindowManager
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val directDialEngine = ScrollPrescriptionEngine()
 
     private var filterView: FilterOverlayView? = null
-    private var reticleView: TargetReticleView? = null
-    private var reticleParams: WindowManager.LayoutParams? = null
-    private var loupeView: MagnifierLoupeView? = null
-    private var loupeParams: WindowManager.LayoutParams? = null
+    private var hudView: DiopterHudView? = null
     private var floatingWidgetView: FloatingWidgetView? = null
     private var widgetParams: WindowManager.LayoutParams? = null
-    private var floatingMenuView: FloatingMenuView? = null
+    private var floatingDrawerView: FloatingMenuView? = null
+    private var scrollTuneView: ScrollTuneOverlayView? = null
 
-    private var captureManager: ScreenCaptureManager? = null
-    private var isMenuOpen = false
+    private var isDrawerOpen = false
     private var overlaysAttached = false
+    private var lastShownHudTimestamp = 0L
+
+    private val hideHudRunnable = Runnable { hudView?.hideSmoothly() }
 
     override fun onCreate() {
         super.onCreate()
@@ -74,28 +81,19 @@ class LensOverlayService : Service() {
             }
 
             ACTION_TOGGLE_ENABLED -> {
-                LensSettingsRepository.updateSettings { it.copy(isLensEnabled = !it.isLensEnabled) }
+                LensSettingsRepository.updateSettings { it.copy(isFilterEnabled = !it.isFilterEnabled) }
                 return START_STICKY
             }
 
-            ACTION_START_WITH_PROJECTION -> {
-                val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
-                val data = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
-                } else {
-                    @Suppress("DEPRECATION")
-                    intent.getParcelableExtra(EXTRA_RESULT_DATA)
-                }
-                startForegroundSafe(includeMediaProjection = true)
+            ACTION_OPEN_SCROLL_TUNE -> {
+                startForegroundSafe()
                 ensureOverlaysAttached()
-                if (resultCode == Activity.RESULT_OK && data != null) {
-                    startScreenCapture(resultCode, data)
-                }
+                enterScrollTuneMode()
                 return START_STICKY
             }
 
             else -> {
-                startForegroundSafe(includeMediaProjection = captureManager?.isActive() == true)
+                startForegroundSafe()
                 ensureOverlaysAttached()
                 return START_STICKY
             }
@@ -106,25 +104,23 @@ class LensOverlayService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        captureManager?.stop()
-        captureManager = null
+        mainHandler.removeCallbacks(hideHudRunnable)
         removeAllOverlays()
         serviceScope.cancel()
         LensSettingsRepository.updateRuntimeState {
-            it.copy(isServiceRunning = false, isMenuExpanded = false, isLiveCaptureActive = false)
+            it.copy(
+                isServiceRunning = false,
+                isDrawerExpanded = false,
+                isScrollTuneModeActive = false,
+                dynamicScrollBoost = 0f
+            )
         }
     }
 
-    private fun startForegroundSafe(includeMediaProjection: Boolean) {
+    private fun startForegroundSafe() {
         val notification = buildNotification(LensSettingsRepository.settings.value)
         val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            if (includeMediaProjection) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-            } else {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            }
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && includeMediaProjection) {
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
         } else {
             0
         }
@@ -139,19 +135,24 @@ class LensOverlayService : Service() {
         if (overlaysAttached) return
         overlaysAttached = true
 
-        attachFilterLayer()
-        attachFloatingWidget()
+        attachFullScreenFilter()
+        attachDiopterHud()
+        attachFloatingCapsule()
 
         LensSettingsRepository.updateRuntimeState { it.copy(isServiceRunning = true) }
 
         serviceScope.launch {
-            LensSettingsRepository.settings.collectLatest { settings ->
-                applySettingsToOverlays(settings)
-            }
+            combine(
+                LensSettingsRepository.settings,
+                LensSettingsRepository.runtimeState
+            ) { settings, runtime -> settings to runtime }
+                .collect { (settings, runtime) ->
+                    applyStateToOverlays(settings, runtime)
+                }
         }
     }
 
-    private fun attachFilterLayer() {
+    private fun attachFullScreenFilter() {
         val view = FilterOverlayView(this)
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -169,27 +170,70 @@ class LensOverlayService : Service() {
         }
     }
 
-    private fun attachFloatingWidget() {
+    private fun attachDiopterHud() {
+        val hud = DiopterHudView(this)
+        val density = resources.displayMetrics.density
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = (46 * density).roundToInt()
+        }
+        runCatching {
+            windowManager.addView(hud, params)
+            hudView = hud
+        }
+    }
+
+    private fun attachFloatingCapsule() {
         val dm = resources.displayMetrics
         val density = dm.density
-        val widget = FloatingWidgetView(
+        val capsuleWidth = (42 * density).roundToInt()
+        val capsuleHeight = (118 * density).roundToInt()
+        val edgeMargin = (6 * density).roundToInt()
+
+        val capsule = FloatingWidgetView(
             context = this,
-            onTap = { toggleFloatingMenu() },
-            onDragMove = { dx, dy ->
+            onTap = { toggleFloatingDrawer() },
+            onScrollDialDelta = { dy ->
+                val current = LensSettingsRepository.settings.value
+                val result = directDialEngine.onDirectDialDrag(
+                    settings = current,
+                    deltaY = dy,
+                    pxPerQuarterDiopter = 28f * density
+                )
+                result.updatedSettings?.let { next ->
+                    LensSettingsRepository.updateSettings { next }
+                }
+                if (current.showDiopterHud && !result.hudLabel.isNullOrBlank()) {
+                    LensSettingsRepository.postHudBanner(result.hudLabel)
+                }
+            },
+            onScrollDialEnd = { directDialEngine.resetAccumulator() },
+            onRepositionMove = { dx, dy ->
                 val p = widgetParams ?: return@FloatingWidgetView
-                p.x = (p.x + dx).coerceIn(0, dm.widthPixels - (64 * density).roundToInt())
-                p.y = (p.y + dy).coerceIn((40 * density).roundToInt(), dm.heightPixels - (120 * density).roundToInt())
+                p.x = (p.x + dx).coerceIn(0, dm.widthPixels - capsuleWidth)
+                p.y = (p.y + dy).coerceIn((44 * density).roundToInt(), dm.heightPixels - capsuleHeight - (48 * density).roundToInt())
                 runCatching { windowManager.updateViewLayout(floatingWidgetView, p) }
             },
-            onDragEnd = {
-                // Snap gently to the nearest horizontal edge so reading area stays unobstructed
+            onRepositionEnd = {
                 val p = widgetParams ?: return@FloatingWidgetView
-                val widgetW = (64 * density).roundToInt()
-                val margin = (10 * density).roundToInt()
-                p.x = if (p.x + widgetW / 2 < dm.widthPixels / 2) margin else dm.widthPixels - widgetW - margin
+                val snapLeft = p.x + capsuleWidth / 2 < dm.widthPixels / 2
+                p.x = if (snapLeft) edgeMargin else dm.widthPixels - capsuleWidth - edgeMargin
                 runCatching { windowManager.updateViewLayout(floatingWidgetView, p) }
+                LensSettingsRepository.updateSettings {
+                    it.copy(widgetDockSide = if (snapLeft) WidgetDockSide.LEFT else WidgetDockSide.RIGHT)
+                }
             }
         )
+
+        val dockLeft = LensSettingsRepository.settings.value.widgetDockSide == WidgetDockSide.LEFT
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -199,195 +243,74 @@ class LensOverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = dm.widthPixels - (74 * density).roundToInt()
-            y = (dm.heightPixels * 0.28f).roundToInt()
+            x = if (dockLeft) edgeMargin else dm.widthPixels - capsuleWidth - edgeMargin
+            y = (dm.heightPixels * 0.36f).roundToInt()
         }
 
         runCatching {
-            windowManager.addView(widget, params)
-            floatingWidgetView = widget
+            windowManager.addView(capsule, params)
+            floatingWidgetView = capsule
             widgetParams = params
         }
     }
 
-    private fun attachLoupeLayersIfNeeded() {
-        if (loupeView != null) return
-        val dm = resources.displayMetrics
-        val density = dm.density
-        val horizontalMargin = (14 * density).roundToInt()
-        val lensWidth = dm.widthPixels - horizontalMargin * 2
-        val lensHeight = (dm.heightPixels * 0.24f).roundToInt().coerceIn((160 * density).toInt(), (260 * density).toInt())
-        val reticleHeight = (dm.heightPixels * 0.14f).roundToInt().coerceIn((90 * density).toInt(), (150 * density).toInt())
-        val gap = (12 * density).roundToInt()
-        val startY = (dm.heightPixels * 0.12f).roundToInt()
-
-        // 1. Touch-through reading reticle sits just below the magnifying lens (eliminates feedback loop)
-        val reticle = TargetReticleView(this)
-        val rParams = WindowManager.LayoutParams(
-            lensWidth,
-            reticleHeight,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = horizontalMargin
-            y = startY + lensHeight + gap
-        }
-
-        // 2. Draggable optical magnifier lens sits directly above the reading reticle
-        val loupe = MagnifierLoupeView(this) { _, dy ->
-            val lp = loupeParams ?: return@MagnifierLoupeView
-            val rp = reticleParams ?: return@MagnifierLoupeView
-            val maxLensY = dm.heightPixels - lensHeight - reticleHeight - gap - (32 * density).roundToInt()
-            lp.y = (lp.y + dy).coerceIn((32 * density).roundToInt(), maxLensY.coerceAtLeast(40))
-            rp.y = lp.y + lensHeight + gap
-            runCatching {
-                windowManager.updateViewLayout(loupeView, lp)
-                windowManager.updateViewLayout(reticleView, rp)
-            }
-            captureManager?.updateTargetRect(reticle.getScreenRect(rp.x, rp.y))
-        }
-        val lParams = WindowManager.LayoutParams(
-            lensWidth,
-            lensHeight,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = horizontalMargin
-            y = startY
-        }
-
-        // Keep floating widget above the loupe by detaching/re-attaching widget if needed
-        runCatching {
-            windowManager.addView(reticle, rParams)
-            windowManager.addView(loupe, lParams)
-            reticleView = reticle
-            reticleParams = rParams
-            loupeView = loupe
-            loupeParams = lParams
-
-            // Re-elevate floating widget on top of the loupe
-            floatingWidgetView?.let { w ->
-                widgetParams?.let { wp ->
-                    windowManager.removeViewImmediate(w)
-                    windowManager.addView(w, wp)
-                }
-            }
-        }
-
-        captureManager?.updateTargetRect(reticle.getScreenRect(rParams.x, rParams.y))
+    private fun toggleFloatingDrawer() {
+        if (isDrawerOpen) dismissFloatingDrawer() else showFloatingDrawer()
     }
 
-    private fun detachLoupeLayers() {
-        loupeView?.let {
-            it.releaseBitmap()
-            runCatching { windowManager.removeViewImmediate(it) }
-        }
-        reticleView?.let {
-            runCatching { windowManager.removeViewImmediate(it) }
-        }
-        loupeView = null
-        loupeParams = null
-        reticleView = null
-        reticleParams = null
-    }
+    private fun showFloatingDrawer() {
+        if (floatingDrawerView != null) return
+        exitScrollTuneMode()
 
-    private fun startScreenCapture(resultCode: Int, data: Intent) {
-        val dm = resources.displayMetrics
-        captureManager?.stop()
-        val manager = ScreenCaptureManager(
-            context = this,
-            screenWidth = dm.widthPixels,
-            screenHeight = dm.heightPixels,
-            screenDensityDpi = dm.densityDpi,
-            onProcessedFrame = { bitmap -> loupeView?.updateFrame(bitmap) },
-            onStopped = {
-                LensSettingsRepository.updateRuntimeState { it.copy(isLiveCaptureActive = false) }
-                detachLoupeLayers()
-            }
-        )
-        manager.updateSettings(LensSettingsRepository.settings.value)
-        val started = manager.start(resultCode, data)
-        if (started) {
-            captureManager = manager
-            LensSettingsRepository.updateRuntimeState { it.copy(isLiveCaptureActive = true) }
-            applySettingsToOverlays(LensSettingsRepository.settings.value)
-        }
-    }
-
-    private fun toggleFloatingMenu() {
-        if (isMenuOpen) dismissFloatingMenu() else showFloatingMenu()
-    }
-
-    private fun showFloatingMenu() {
-        if (floatingMenuView != null) return
-        val menu = FloatingMenuView(
+        val drawer = FloatingMenuView(
             context = this,
             callbacks = object : FloatingMenuView.Callbacks {
                 override fun onToggleEnabled(enabled: Boolean) {
-                    LensSettingsRepository.updateSettings { it.copy(isLensEnabled = enabled) }
+                    LensSettingsRepository.updateSettings { it.copy(isFilterEnabled = enabled) }
                 }
 
                 override fun onStepSphere(delta: Float) {
                     LensSettingsRepository.updateSettings { PrescriptionCalculator.stepSphere(it, delta) }
+                    val updated = LensSettingsRepository.settings.value
+                    LensSettingsRepository.postHudBanner("${updated.prescription.formattedDiopterBadge()} • ${updated.filterProfile.displayName}")
                 }
 
-                override fun onSelectMode(mode: LensMode) {
-                    LensSettingsRepository.updateSettings { it.copy(lensMode = mode, isLensEnabled = true) }
-                    if (mode == LensMode.MAGNIFIER_LOUPE && captureManager?.isActive() != true) {
-                        dismissFloatingMenu()
-                        val captureIntent = Intent(this@LensOverlayService, MainActivity::class.java).apply {
-                            action = MainActivity.ACTION_REQUEST_LIVE_CAPTURE
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                        }
-                        startActivity(captureIntent)
+                override fun onSetSphere(diopters: Float) {
+                    LensSettingsRepository.updateSettings { PrescriptionCalculator.setSphere(it, diopters) }
+                }
+
+                override fun onSelectScrollMode(mode: ScrollRxMode) {
+                    LensSettingsRepository.updateSettings { it.copy(scrollRxMode = mode) }
+                    LensSettingsRepository.postHudBanner("Scroll Mode: ${mode.displayName}")
+                }
+
+                override fun onSelectProfile(profile: OpticalFilterProfile) {
+                    LensSettingsRepository.updateSettings {
+                        it.copy(
+                            filterProfile = profile,
+                            tintIntensity = profile.defaultTintIntensity,
+                            isFilterEnabled = true,
+                            activePresetId = null
+                        )
                     }
-                }
-
-                override fun onSelectPreset(preset: VisionPreset) {
-                    LensSettingsRepository.applyPreset(preset)
-                    if (preset.lensMode == LensMode.MAGNIFIER_LOUPE && captureManager?.isActive() != true) {
-                        dismissFloatingMenu()
-                        val captureIntent = Intent(this@LensOverlayService, MainActivity::class.java).apply {
-                            action = MainActivity.ACTION_REQUEST_LIVE_CAPTURE
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                        }
-                        startActivity(captureIntent)
-                    }
-                }
-
-                override fun onMagnificationChanged(value: Float) {
-                    LensSettingsRepository.updateSettings { it.copy(magnification = value, activePresetId = null) }
-                }
-
-                override fun onSharpeningChanged(value: Float) {
-                    LensSettingsRepository.updateSettings { it.copy(edgeSharpening = value, activePresetId = null) }
-                }
-
-                override fun onContrastChanged(value: Float) {
-                    LensSettingsRepository.updateSettings { it.copy(contrastBoost = value, activePresetId = null) }
+                    LensSettingsRepository.postHudBanner("Filter: ${profile.displayName}")
                 }
 
                 override fun onTintChanged(value: Float) {
                     LensSettingsRepository.updateSettings { it.copy(tintIntensity = value, activePresetId = null) }
                 }
 
-                override fun onGlareChanged(value: Float) {
-                    LensSettingsRepository.updateSettings { it.copy(glareDimming = value, activePresetId = null) }
+                override fun onVignetteChanged(value: Float) {
+                    LensSettingsRepository.updateSettings { it.copy(peripheralVignette = value, activePresetId = null) }
                 }
 
-                override fun onAperturePositionChanged(value: Float) {
-                    LensSettingsRepository.updateSettings { it.copy(apertureVerticalCenter = value) }
+                override fun onEnterScrollTuneMode() {
+                    dismissFloatingDrawer()
+                    enterScrollTuneMode()
                 }
 
                 override fun onOpenFullSettings() {
-                    dismissFloatingMenu()
+                    dismissFloatingDrawer()
                     val openIntent = Intent(this@LensOverlayService, MainActivity::class.java).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                     }
@@ -399,12 +322,13 @@ class LensOverlayService : Service() {
                 }
 
                 override fun onDismissMenu() {
-                    dismissFloatingMenu()
+                    dismissFloatingDrawer()
                 }
             }
         )
-        menu.bind(LensSettingsRepository.settings.value)
+        drawer.bind(LensSettingsRepository.settings.value)
 
+        val density = resources.displayMetrics.density
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -414,46 +338,103 @@ class LensOverlayService : Service() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.CENTER
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = (22 * density).roundToInt()
         }
 
         runCatching {
-            windowManager.addView(menu, params)
-            floatingMenuView = menu
-            isMenuOpen = true
-            floatingWidgetView?.updateState(LensSettingsRepository.settings.value, menuOpen = true)
-            LensSettingsRepository.updateRuntimeState { it.copy(isMenuExpanded = true) }
+            windowManager.addView(drawer, params)
+            floatingDrawerView = drawer
+            isDrawerOpen = true
+            floatingWidgetView?.updateState(LensSettingsRepository.settings.value, drawerOpen = true)
+            LensSettingsRepository.updateRuntimeState { it.copy(isDrawerExpanded = true) }
         }
     }
 
-    private fun dismissFloatingMenu() {
-        floatingMenuView?.let { runCatching { windowManager.removeViewImmediate(it) } }
-        floatingMenuView = null
-        isMenuOpen = false
-        floatingWidgetView?.updateState(LensSettingsRepository.settings.value, menuOpen = false)
-        LensSettingsRepository.updateRuntimeState { it.copy(isMenuExpanded = false) }
+    private fun dismissFloatingDrawer() {
+        floatingDrawerView?.let { runCatching { windowManager.removeViewImmediate(it) } }
+        floatingDrawerView = null
+        isDrawerOpen = false
+        floatingWidgetView?.updateState(LensSettingsRepository.settings.value, drawerOpen = false)
+        LensSettingsRepository.updateRuntimeState { it.copy(isDrawerExpanded = false) }
     }
 
-    private fun applySettingsToOverlays(settings: LensSettings) {
-        filterView?.updateSettings(settings)
-        floatingWidgetView?.updateState(settings, isMenuOpen)
-        floatingMenuView?.bind(settings)
-        captureManager?.updateSettings(settings)
+    private fun enterScrollTuneMode() {
+        if (scrollTuneView != null) return
+        val density = resources.displayMetrics.density
+        directDialEngine.resetAccumulator()
 
-        val shouldShowLoupe = settings.isLensEnabled &&
-            settings.lensMode == LensMode.MAGNIFIER_LOUPE &&
-            captureManager?.isActive() == true
-
-        if (shouldShowLoupe) {
-            attachLoupeLayersIfNeeded()
-            loupeView?.updateSettings(settings)
-            reticleParams?.let { rp ->
-                reticleView?.let { rv ->
-                    captureManager?.updateTargetRect(rv.getScreenRect(rp.x, rp.y))
+        val tuneView = ScrollTuneOverlayView(
+            context = this,
+            onVerticalScrollDelta = { dy ->
+                val current = LensSettingsRepository.settings.value
+                val result = directDialEngine.onDirectDialDrag(
+                    settings = current,
+                    deltaY = dy,
+                    pxPerQuarterDiopter = 34f * density
+                )
+                result.updatedSettings?.let { next ->
+                    LensSettingsRepository.updateSettings { next }
                 }
+            },
+            onLockAndClose = { exitScrollTuneMode() }
+        )
+        tuneView.bind(LensSettingsRepository.settings.value)
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        )
+        runCatching {
+            windowManager.addView(tuneView, params)
+            scrollTuneView = tuneView
+            LensSettingsRepository.updateRuntimeState { it.copy(isScrollTuneModeActive = true) }
+        }
+    }
+
+    private fun exitScrollTuneMode() {
+        scrollTuneView?.let { runCatching { windowManager.removeViewImmediate(it) } }
+        scrollTuneView = null
+        directDialEngine.resetAccumulator()
+        LensSettingsRepository.updateRuntimeState { it.copy(isScrollTuneModeActive = false) }
+    }
+
+    private fun applyStateToOverlays(settings: LensSettings, runtime: OverlayRuntimeState) {
+        filterView?.updateState(settings, runtime.dynamicScrollBoost)
+        floatingWidgetView?.updateState(settings, isDrawerOpen)
+        floatingDrawerView?.bind(settings)
+        scrollTuneView?.bind(settings)
+
+        // Synchronize dock side if changed from MainActivity
+        widgetParams?.let { p ->
+            val dm = resources.displayMetrics
+            val density = dm.density
+            val capsuleWidth = (42 * density).roundToInt()
+            val edgeMargin = (6 * density).roundToInt()
+            val targetX = if (settings.widgetDockSide == WidgetDockSide.LEFT) {
+                edgeMargin
+            } else {
+                dm.widthPixels - capsuleWidth - edgeMargin
             }
-        } else {
-            detachLoupeLayers()
+            if (p.x != targetX && floatingWidgetView != null) {
+                p.x = targetX
+                runCatching { windowManager.updateViewLayout(floatingWidgetView, p) }
+            }
+        }
+
+        // Flash compact HUD banner on new prescription shift
+        if (settings.showDiopterHud &&
+            runtime.lastHudTimestampMs > lastShownHudTimestamp &&
+            runtime.lastHudMessage.isNotBlank()
+        ) {
+            lastShownHudTimestamp = runtime.lastHudTimestampMs
+            hudView?.showMessage(runtime.lastHudMessage)
+            mainHandler.removeCallbacks(hideHudRunnable)
+            mainHandler.postDelayed(hideHudRunnable, 1450L)
         }
 
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -461,11 +442,13 @@ class LensOverlayService : Service() {
     }
 
     private fun removeAllOverlays() {
-        dismissFloatingMenu()
-        detachLoupeLayers()
+        dismissFloatingDrawer()
+        exitScrollTuneMode()
         floatingWidgetView?.let { runCatching { windowManager.removeViewImmediate(it) } }
+        hudView?.let { runCatching { windowManager.removeViewImmediate(it) } }
         filterView?.let { runCatching { windowManager.removeViewImmediate(it) } }
         floatingWidgetView = null
+        hudView = null
         filterView = null
         overlaysAttached = false
     }
@@ -487,9 +470,7 @@ class LensOverlayService : Service() {
         val openAppIntent = PendingIntent.getActivity(
             this,
             1,
-            Intent(this, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            },
+            Intent(this, MainActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP) },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val toggleIntent = PendingIntent.getService(
@@ -505,15 +486,15 @@ class LensOverlayService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val statusLabel = if (settings.isLensEnabled) {
-            "${settings.prescription.formattedDiopterBadge()} • ${settings.lensMode.shortName}"
+        val summary = if (settings.isFilterEnabled) {
+            "${settings.prescription.formattedDiopterBadge()} • ${settings.filterProfile.displayName} • ${settings.scrollRxMode.shortName}"
         } else {
-            "Paused — tap Toggle to resume"
+            "Filter paused — tap Toggle to resume"
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_lens_notification)
-            .setContentTitle("${getString(R.string.notification_title)} ($statusLabel)")
+            .setContentTitle("${getString(R.string.notification_title)} ($summary)")
             .setContentText(getString(R.string.notification_text))
             .setContentIntent(openAppIntent)
             .setOngoing(true)
@@ -525,28 +506,21 @@ class LensOverlayService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "clearlens_overlay_channel"
-        private const val NOTIFICATION_ID = 4108
+        private const val CHANNEL_ID = "clearlens_overlay_v2_channel"
+        private const val NOTIFICATION_ID = 4208
 
         const val ACTION_START = "com.clearlens.app.ACTION_START"
-        const val ACTION_START_WITH_PROJECTION = "com.clearlens.app.ACTION_START_WITH_PROJECTION"
         const val ACTION_TOGGLE_ENABLED = "com.clearlens.app.ACTION_TOGGLE_ENABLED"
+        const val ACTION_OPEN_SCROLL_TUNE = "com.clearlens.app.ACTION_OPEN_SCROLL_TUNE"
         const val ACTION_STOP = "com.clearlens.app.ACTION_STOP"
-
-        private const val EXTRA_RESULT_CODE = "extra_result_code"
-        private const val EXTRA_RESULT_DATA = "extra_result_data"
 
         fun startOverlay(context: Context) {
             val intent = Intent(context, LensOverlayService::class.java).apply { action = ACTION_START }
             context.startForegroundService(intent)
         }
 
-        fun startWithProjection(context: Context, resultCode: Int, data: Intent) {
-            val intent = Intent(context, LensOverlayService::class.java).apply {
-                action = ACTION_START_WITH_PROJECTION
-                putExtra(EXTRA_RESULT_CODE, resultCode)
-                putExtra(EXTRA_RESULT_DATA, data)
-            }
+        fun openScrollTune(context: Context) {
+            val intent = Intent(context, LensOverlayService::class.java).apply { action = ACTION_OPEN_SCROLL_TUNE }
             context.startForegroundService(intent)
         }
 

@@ -2,15 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Required for displaying the optical filter, reading aperture, floating widget, and quick-adjust menu over all apps -->
+    <!-- Required for drawing the full-screen optical filter, floating edge capsule, and quick-adjust drawer over all apps -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
-    <!-- Required to keep the lens overlay service running reliably while using other apps -->
+    <!-- Required to keep the full-screen optical overlay running reliably across apps -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
 
-    <!-- Required on Android 13+ to show the active overlay notification with quick actions -->
+    <!-- Required on Android 13+ for the ongoing overlay notification with quick controls -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
@@ -40,10 +39,24 @@
             android:name=".service.LensOverlayService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="specialUse|mediaProjection">
+            android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="vision_aid_optical_overlay_lens" />
+                android:value="full_screen_prescription_optical_filter_overlay" />
+        </service>
+
+        <!-- Optional privacy-first scroll listener: detects TYPE_VIEW_SCROLLED deltas in any app without reading screen text -->
+        <service
+            android:name=".service.ClearLensScrollService"
+            android:exported="false"
+            android:label="@string/accessibility_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_scroll_service" />
         </service>
 
     </application>

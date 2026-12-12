@@ -3,33 +3,26 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Left eyeglass lens ring -->
+    <!-- Concentric optical lens aperture ring -->
     <path
-        android:fillColor="#1A38BDF8"
-        android:strokeColor="#38BDF8"
+        android:fillColor="#26F6F3EC"
+        android:strokeColor="#F6F3EC"
+        android:strokeWidth="4.5"
+        android:pathData="M24,54a30,30 0 1,0 60,0a30,30 0 1,0 -60,0" />
+    <!-- Inner golden prescription dial arc -->
+    <path
+        android:strokeColor="#F5B942"
         android:strokeWidth="4.2"
-        android:pathData="M24,54a15,15 0 1,0 30,0a15,15 0 1,0 -30,0" />
-    <!-- Right eyeglass lens ring -->
-    <path
-        android:fillColor="#1A2DD4BF"
-        android:strokeColor="#2DD4BF"
-        android:strokeWidth="4.2"
-        android:pathData="M54,54a15,15 0 1,0 30,0a15,15 0 1,0 -30,0" />
-    <!-- Bridge -->
-    <path
-        android:strokeColor="#E2E8F0"
-        android:strokeWidth="3.6"
         android:strokeLineCap="round"
-        android:pathData="M50,51 Q54,46 58,51" />
-    <!-- Specular highlights -->
+        android:pathData="M34,46 A22,22 0 0,1 74,46" />
+    <!-- Center focus reticle dot -->
     <path
-        android:strokeColor="#B3FFFFFF"
-        android:strokeWidth="2.4"
-        android:strokeLineCap="round"
-        android:pathData="M31,47 Q35,43 41,45" />
+        android:fillColor="#F6F3EC"
+        android:pathData="M48,54a6,6 0 1,0 12,0a6,6 0 1,0 -12,0" />
+    <!-- Vertical scroll ticks -->
     <path
-        android:strokeColor="#B3FFFFFF"
-        android:strokeWidth="2.4"
+        android:strokeColor="#F5B942"
+        android:strokeWidth="3.2"
         android:strokeLineCap="round"
-        android:pathData="M61,47 Q65,43 71,45" />
+        android:pathData="M54,32 L54,39 M54,69 L54,76" />
 </vector>

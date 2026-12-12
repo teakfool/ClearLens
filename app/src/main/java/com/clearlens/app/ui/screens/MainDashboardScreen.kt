@@ -2,8 +2,8 @@ package com.clearlens.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,25 +19,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.FilterCenterFocus
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,34 +43,36 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.clearlens.app.model.BuiltInPresets
-import com.clearlens.app.model.ColorFilterPreset
-import com.clearlens.app.model.LensMode
 import com.clearlens.app.model.LensSettings
+import com.clearlens.app.model.OpticalFilterProfile
 import com.clearlens.app.model.OverlayRuntimeState
+import com.clearlens.app.model.ScrollRxMode
 import com.clearlens.app.model.VisionPreset
-import com.clearlens.app.ui.theme.OpticalAmber
-import com.clearlens.app.ui.theme.OpticalBg
-import com.clearlens.app.ui.theme.OpticalBorder
-import com.clearlens.app.ui.theme.OpticalCoral
-import com.clearlens.app.ui.theme.OpticalCyan
-import com.clearlens.app.ui.theme.OpticalSurface
-import com.clearlens.app.ui.theme.OpticalSurfaceElevated
-import com.clearlens.app.ui.theme.OpticalTeal
-import com.clearlens.app.ui.theme.OpticalTextPrimary
-import com.clearlens.app.ui.theme.OpticalTextSecondary
+import com.clearlens.app.model.WidgetDockSide
+import com.clearlens.app.ui.theme.AmberGold
+import com.clearlens.app.ui.theme.AmberSoft
+import com.clearlens.app.ui.theme.EmeraldDeep
+import com.clearlens.app.ui.theme.EmeraldPrimary
+import com.clearlens.app.ui.theme.EmeraldSoft
+import com.clearlens.app.ui.theme.InkPrimary
+import com.clearlens.app.ui.theme.InkSecondary
+import com.clearlens.app.ui.theme.IvoryCard
+import com.clearlens.app.ui.theme.LinenBackground
+import com.clearlens.app.ui.theme.SandBorder
+import com.clearlens.app.ui.theme.SandSurface
+import com.clearlens.app.ui.theme.TerracottaStop
 import kotlin.math.roundToInt
 
 @Composable
@@ -84,71 +80,86 @@ fun MainDashboardScreen(
     settings: LensSettings,
     runtimeState: OverlayRuntimeState,
     hasOverlayPermission: Boolean,
+    isAccessibilityScrollEnabled: Boolean,
     onRequestOverlayPermission: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
     onLaunchOverlay: () -> Unit,
+    onLaunchScrollTune: () -> Unit,
     onStopOverlay: () -> Unit,
     onApplyPreset: (VisionPreset) -> Unit,
     onStepSphere: (Float) -> Unit,
+    onSetSphere: (Float) -> Unit,
     onStepAdd: (Float) -> Unit,
     onStepCylinder: (Float) -> Unit,
     onSetAxis: (Int) -> Unit,
     onSetDistance: (Int) -> Unit,
     onSetAutoCalibrate: (Boolean) -> Unit,
-    onSelectLensMode: (LensMode) -> Unit,
-    onSetMagnification: (Float) -> Unit,
-    onSetEdgeSharpening: (Float) -> Unit,
-    onSetContrastBoost: (Float) -> Unit,
-    onSelectColorPreset: (ColorFilterPreset) -> Unit,
+    onSelectProfile: (OpticalFilterProfile) -> Unit,
     onSetTintIntensity: (Float) -> Unit,
+    onSetClarityContrast: (Float) -> Unit,
     onSetGlareDimming: (Float) -> Unit,
-    onSetApertureHeight: (Float) -> Unit,
-    onSetApertureCenter: (Float) -> Unit,
-    onSetApertureSurround: (Float) -> Unit,
+    onSetPeripheralVignette: (Float) -> Unit,
+    onSetAstigmatismGuide: (Boolean) -> Unit,
+    onSelectScrollMode: (ScrollRxMode) -> Unit,
+    onSetScrollSensitivity: (Float) -> Unit,
+    onSetScrollDiopterSpan: (Float) -> Unit,
+    onSetDockSide: (WidgetDockSide) -> Unit,
     onSetWidgetOpacity: (Float) -> Unit,
+    onSetShowHud: (Boolean) -> Unit,
     onResetDefaults: () -> Unit
 ) {
+    var selectedTab by remember { mutableIntStateOf(0) }
     var previewEnabled by remember { mutableStateOf(true) }
     var showInfoDialog by remember { mutableStateOf(false) }
 
     if (showInfoDialog) {
-        OpticalInfoDialog(onDismiss = { showInfoDialog = false })
+        OpticalInfoDialogV2(onDismiss = { showInfoDialog = false })
     }
 
+    val tabs = listOf("Prescription", "Optical Filter", "Scroll & Widget")
+
     Scaffold(
-        containerColor = OpticalBg,
+        containerColor = LinenBackground,
         bottomBar = {
             Surface(
-                color = OpticalSurface.copy(alpha = 0.97f),
-                shadowElevation = 12.dp,
-                border = BorderStroke(1.dp, OpticalBorder)
+                color = IvoryCard,
+                shadowElevation = 10.dp,
+                border = BorderStroke(1.dp, SandBorder)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (runtimeState.isServiceRunning) {
+                        OutlinedButton(
+                            onClick = onLaunchScrollTune,
+                            modifier = Modifier.height(52.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.5.dp, EmeraldPrimary),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = EmeraldPrimary)
+                        ) {
+                            Icon(Icons.Rounded.SwapVert, contentDescription = null)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Scroll Tune", fontWeight = FontWeight.Bold)
+                        }
                         Button(
                             onClick = onStopOverlay,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(54.dp),
+                                .height(52.dp),
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = OpticalCoral,
-                                contentColor = Color(0xFF1F050A)
+                                containerColor = TerracottaStop,
+                                contentColor = Color.White
                             )
                         ) {
                             Icon(Icons.Rounded.Stop, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Stop Lens Overlay",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Stop Filter", fontSize = 15.5.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     } else {
                         Button(
@@ -160,20 +171,20 @@ fun MainDashboardScreen(
                                 .height(54.dp),
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = OpticalCyan,
-                                contentColor = Color(0xFF04131E)
+                                containerColor = EmeraldPrimary,
+                                contentColor = Color.White
                             )
                         ) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = if (hasOverlayPermission) {
-                                    "Launch ClearLens Overlay"
+                                    "Launch Full-Screen Filter"
                                 } else {
                                     "Grant Overlay Permission"
                                 },
                                 fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
                     }
@@ -189,7 +200,7 @@ fun MainDashboardScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 1. Header
+            // 1. Clean Optical Studio Top Bar
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -201,552 +212,628 @@ fun MainDashboardScreen(
                             Text(
                                 text = "ClearLens",
                                 style = MaterialTheme.typography.headlineMedium,
-                                color = OpticalTextPrimary
+                                color = InkPrimary
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = if (runtimeState.isServiceRunning) {
-                                    OpticalTeal.copy(alpha = 0.18f)
-                                } else {
-                                    OpticalCyan.copy(alpha = 0.14f)
-                                },
+                                color = if (runtimeState.isServiceRunning) EmeraldSoft else AmberSoft,
                                 border = BorderStroke(
                                     1.dp,
-                                    if (runtimeState.isServiceRunning) OpticalTeal else OpticalCyan.copy(alpha = 0.5f)
+                                    if (runtimeState.isServiceRunning) EmeraldPrimary else AmberGold
                                 )
                             ) {
                                 Text(
-                                    text = if (runtimeState.isServiceRunning) "OVERLAY ACTIVE" else "READY",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (runtimeState.isServiceRunning) OpticalTeal else OpticalCyan,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    text = if (runtimeState.isServiceRunning) "ACTIVE" else "v2.0",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (runtimeState.isServiceRunning) EmeraldDeep else Color(0xFF92400E),
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Prescription Vision & Reading Glasses Overlay",
+                            text = "Full-Screen Prescription Filter • Scroll-Rx Engine",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = OpticalTextSecondary
+                            color = InkSecondary
                         )
                     }
-                    Row {
-                        IconButton(onClick = onResetDefaults) {
-                            Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "Reset defaults",
-                                tint = OpticalTextSecondary
-                            )
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        IconButton(
+                            onClick = onResetDefaults,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(IvoryCard)
+                                .border(1.dp, SandBorder, CircleShape)
+                        ) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = "Reset defaults", tint = InkSecondary)
                         }
-                        IconButton(onClick = { showInfoDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Info,
-                                contentDescription = "How ClearLens works",
-                                tint = OpticalCyan
-                            )
+                        IconButton(
+                            onClick = { showInfoDialog = true },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(IvoryCard)
+                                .border(1.dp, SandBorder, CircleShape)
+                        ) {
+                            Icon(Icons.Rounded.Info, contentDescription = "How ClearLens works", tint = EmeraldPrimary)
                         }
                     }
                 }
             }
 
-            // 2. Hero Launch & Permission Status Card
+            // 2. Hero Espresso Optical Stage + Interactive Horizontal Diopter Dial
             item {
-                Card(
+                OpticalStageHeroCard(
+                    settings = settings,
+                    previewEnabled = previewEnabled,
+                    onTogglePreview = { previewEnabled = !previewEnabled },
+                    onStepSphere = onStepSphere,
+                    onSetSphere = onSetSphere
+                )
+            }
+
+            // 3. Compact Permission & Scroll-Sync Status Strip
+            item {
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                    border = BorderStroke(1.dp, OpticalCyan.copy(alpha = 0.45f))
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(
+                    PermissionBadge(
+                        label = if (hasOverlayPermission) "Overlay: Ready" else "Grant Overlay",
+                        ok = hasOverlayPermission,
+                        onClick = if (!hasOverlayPermission) onRequestOverlayPermission else null,
+                        modifier = Modifier.weight(1f)
+                    )
+                    PermissionBadge(
+                        label = if (isAccessibilityScrollEnabled) "Scroll-Rx: Linked" else "Enable Scroll-Rx",
+                        ok = isAccessibilityScrollEnabled,
+                        onClick = onOpenAccessibilitySettings,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            // 4. 3-Tab Segmented Workspace Switcher
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = SandSurface,
+                    border = BorderStroke(1.dp, SandBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(Color(0xFF0E2942), Color(0xFF0C1D30))
-                                )
-                            )
-                            .padding(16.dp)
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        tabs.forEachIndexed { idx, label ->
+                            val selected = selectedTab == idx
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (selected) EmeraldPrimary else Color.Transparent)
+                                    .clickable { selectedTab = idx }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (selected) Color.White else InkSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 5. Active Tab Content
+            when (selectedTab) {
+                0 -> {
+                    // TAB 1: PRESCRIPTION
+                    item {
+                        StudioCard(
+                            title = "Eyeglass Prescription (Rx)",
+                            subtitle = "Fine-tune Sphere, Reading ADD, Cylinder & Axis in 0.25D steps",
+                            trailing = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "Auto",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = EmeraldPrimary
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Switch(
+                                        checked = settings.autoCalibrateFromRx,
+                                        onCheckedChange = onSetAutoCalibrate,
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = Color.White,
+                                            checkedTrackColor = EmeraldPrimary
+                                        )
+                                    )
+                                }
+                            }
+                        ) {
+                            val rx = settings.prescription
+                            val sphSign = if (rx.sphereDiopters >= 0f) "+" else ""
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                OptometryStepperCard(
+                                    label = "SPHERE (SPH)",
+                                    valueText = "$sphSign${"%.2f".format(rx.sphereDiopters)}",
+                                    caption = if (rx.sphereDiopters >= 0f) "Reading / Plus" else "Myopia / Minus",
+                                    onDecrement = { onStepSphere(-0.25f) },
+                                    onIncrement = { onStepSphere(+0.25f) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OptometryStepperCard(
+                                    label = "READING ADD",
+                                    valueText = "+${"%.2f".format(rx.readingAddDiopters)}",
+                                    caption = "Near-vision boost",
+                                    onDecrement = { onStepAdd(-0.25f) },
+                                    onIncrement = { onStepAdd(+0.25f) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                OptometryStepperCard(
+                                    label = "CYLINDER (CYL)",
+                                    valueText = "${"%.2f".format(rx.cylinderDiopters)}",
+                                    caption = "Astigmatism",
+                                    onDecrement = { onStepCylinder(-0.25f) },
+                                    onIncrement = { onStepCylinder(+0.25f) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(EmeraldSoft)
+                                        .border(1.dp, EmeraldPrimary.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                                        .padding(12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
                                     Text(
-                                        text = "Active Prescription Profile",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = OpticalTeal
+                                        text = "EFFECTIVE RX",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = EmeraldDeep
                                     )
+                                    Spacer(modifier = Modifier.height(8.dp))
                                     Text(
-                                        text = "${settings.prescription.formattedDiopterBadge()}  •  ${settings.lensMode.displayName}",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        color = OpticalTextPrimary
+                                        text = rx.formattedDiopterBadge(),
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = EmeraldPrimary
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Axis ${rx.axisDegrees}° • ${rx.readingDistanceCm} cm",
+                                        fontSize = 11.sp,
+                                        color = EmeraldDeep
                                     )
                                 }
                             }
 
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            StudioSliderRow(
+                                label = "Astigmatism Axis",
+                                valueText = "${rx.axisDegrees}°",
+                                value = rx.axisDegrees.toFloat(),
+                                valueRange = 0f..180f,
+                                onValueChange = { onSetAxis(it.roundToInt()) },
+                                accentColor = EmeraldPrimary
+                            )
+                            StudioSliderRow(
+                                label = "Holding Distance",
+                                valueText = "${rx.readingDistanceCm} cm",
+                                value = rx.readingDistanceCm.toFloat(),
+                                valueRange = 20f..50f,
+                                onValueChange = { onSetDistance(it.roundToInt()) },
+                                accentColor = AmberGold
+                            )
+                        }
+                    }
+
+                    item {
+                        StudioCard(
+                            title = "Quick Prescription Presets",
+                            subtitle = "Tap any profile to configure your full-screen filter instantly"
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                BuiltInPresets.all.chunked(2).forEach { pair ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        pair.forEach { preset ->
+                                            val selected = settings.activePresetId == preset.id
+                                            Surface(
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = if (selected) EmeraldSoft else SandSurface,
+                                                border = BorderStroke(
+                                                    width = if (selected) 1.5.dp else 1.dp,
+                                                    color = if (selected) EmeraldPrimary else SandBorder
+                                                ),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clickable { onApplyPreset(preset) }
+                                            ) {
+                                                Column(modifier = Modifier.padding(12.dp)) {
+                                                    Text(
+                                                        text = preset.title,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        fontSize = 14.sp,
+                                                        color = if (selected) EmeraldDeep else InkPrimary
+                                                    )
+                                                    Text(
+                                                        text = preset.subtitle,
+                                                        fontSize = 11.5.sp,
+                                                        color = InkSecondary
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                1 -> {
+                    // TAB 2: OPTICAL FILTER
+                    item {
+                        StudioCard(
+                            title = "Full-Screen Optical Tint Profiles",
+                            subtitle = "Applies edge-to-edge across your entire phone display"
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OpticalFilterProfile.entries.chunked(2).forEach { pair ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        pair.forEach { profile ->
+                                            val selected = settings.filterProfile == profile
+                                            Surface(
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = if (selected) EmeraldSoft else SandSurface,
+                                                border = BorderStroke(
+                                                    width = if (selected) 1.5.dp else 1.dp,
+                                                    color = if (selected) EmeraldPrimary else SandBorder
+                                                ),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clickable { onSelectProfile(profile) }
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(12.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(22.dp)
+                                                            .clip(CircleShape)
+                                                            .background(
+                                                                Color(profile.tintRed, profile.tintGreen, profile.tintBlue)
+                                                            )
+                                                            .border(1.dp, InkPrimary.copy(alpha = 0.25f), CircleShape)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(9.dp))
+                                                    Text(
+                                                        text = profile.displayName,
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (selected) EmeraldDeep else InkPrimary
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        StudioCard(
+                            title = "Full-Screen Clarity & Glare Controls",
+                            subtitle = "Fine-tune spectral tint, contrast veil, and peripheral glare reduction"
+                        ) {
+                            StudioSliderRow(
+                                label = "Filter Tint Depth",
+                                valueText = "${(settings.tintIntensity * 100).roundToInt()}%",
+                                value = settings.tintIntensity,
+                                valueRange = 0f..0.80f,
+                                onValueChange = onSetTintIntensity,
+                                accentColor = AmberGold
+                            )
+                            StudioSliderRow(
+                                label = "Optical Clarity & Contrast",
+                                valueText = "${(settings.clarityContrast * 100).roundToInt()}%",
+                                value = settings.clarityContrast,
+                                valueRange = 0f..1f,
+                                onValueChange = onSetClarityContrast,
+                                accentColor = EmeraldPrimary
+                            )
+                            StudioSliderRow(
+                                label = "Anti-Glare Luminance Cut",
+                                valueText = "${(settings.glareDimming * 100).roundToInt()}%",
+                                value = settings.glareDimming,
+                                valueRange = 0f..0.70f,
+                                onValueChange = onSetGlareDimming,
+                                accentColor = AmberGold
+                            )
+                            StudioSliderRow(
+                                label = "Peripheral Focus Vignette",
+                                valueText = "${(settings.peripheralVignette * 100).roundToInt()}%",
+                                value = settings.peripheralVignette,
+                                valueRange = 0f..0.80f,
+                                onValueChange = onSetPeripheralVignette,
+                                accentColor = EmeraldPrimary
+                            )
+
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(SandSurface)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Astigmatism Meridian Guide",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.5.sp,
+                                        color = InkPrimary
+                                    )
+                                    Text(
+                                        text = "Show subtle edge ticks aligned to Axis ${settings.prescription.axisDegrees}°",
+                                        fontSize = 11.5.sp,
+                                        color = InkSecondary
+                                    )
+                                }
+                                Switch(
+                                    checked = settings.astigmatismAxisGuide,
+                                    onCheckedChange = onSetAstigmatismGuide,
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.White,
+                                        checkedTrackColor = EmeraldPrimary
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+
+                else -> {
+                    // TAB 3: SCROLL & WIDGET
+                    item {
+                        StudioCard(
+                            title = "Scroll-Linked Prescription Engine",
+                            subtitle = "Scroll naturally inside your phone & apps while ClearLens shifts your filter Rx",
+                            trailing = {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (isAccessibilityScrollEnabled) EmeraldSoft else AmberSoft,
+                                    modifier = Modifier.clickable(onClick = onOpenAccessibilitySettings)
+                                ) {
+                                    Text(
+                                        text = if (isAccessibilityScrollEnabled) "Linked ✓" else "Connect",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (isAccessibilityScrollEnabled) EmeraldDeep else Color(0xFF92400E),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ScrollRxMode.entries.forEach { mode ->
+                                    val selected = settings.scrollRxMode == mode
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (selected) EmeraldSoft else SandSurface,
+                                        border = BorderStroke(
+                                            if (selected) 1.5.dp else 1.dp,
+                                            if (selected) EmeraldPrimary else SandBorder
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onSelectScrollMode(mode) }
+                                    ) {
+                                        Column(modifier = Modifier.padding(12.dp)) {
+                                            Text(
+                                                text = mode.displayName,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontSize = 14.sp,
+                                                color = if (selected) EmeraldDeep else InkPrimary
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = mode.description,
+                                                fontSize = 12.sp,
+                                                lineHeight = 16.sp,
+                                                color = InkSecondary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            StudioSliderRow(
+                                label = "Scroll-to-Rx Sensitivity",
+                                valueText = "${(settings.scrollSensitivity * 100).roundToInt()}%",
+                                value = settings.scrollSensitivity,
+                                valueRange = 0.10f..1.0f,
+                                onValueChange = onSetScrollSensitivity,
+                                accentColor = EmeraldPrimary
+                            )
+                            StudioSliderRow(
+                                label = "Live App-Scroll Diopter Span",
+                                valueText = "±${"%.2f".format(settings.scrollDiopterSpan)}D",
+                                value = settings.scrollDiopterSpan,
+                                valueRange = 0.50f..3.00f,
+                                onValueChange = onSetScrollDiopterSpan,
+                                accentColor = AmberGold
+                            )
+
+                            if (!isAccessibilityScrollEnabled) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                OutlinedButton(
+                                    onClick = onOpenAccessibilitySettings,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.2.dp, EmeraldPrimary),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = EmeraldPrimary)
+                                ) {
+                                    Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Enable ClearLens Scroll-Rx Sync in Settings", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        StudioCard(
+                            title = "Floating Edge Capsule Widget",
+                            subtitle = "Slide vertically on the capsule to dial Rx, tap for bottom drawer, long-press to move"
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                StatusPill(
-                                    text = if (hasOverlayPermission) "Draw Over Apps: OK" else "Overlay Permission Needed",
-                                    ok = hasOverlayPermission,
-                                    onClick = if (!hasOverlayPermission) onRequestOverlayPermission else null
-                                )
-                                StatusPill(
-                                    text = if (runtimeState.isLiveCaptureActive) "Live Loupe: Streaming" else "Floating Widget Ready",
-                                    ok = true,
-                                    onClick = null
-                                )
-                            }
-
-                            Text(
-                                text = "Configure all prescription & filter settings below, then tap Launch. A transparent floating widget stays over your apps—tap it anytime for on-the-fly adjustments.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = OpticalTextSecondary
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 3. Live Reading Preview
-            item {
-                LiveVisionPreviewCard(
-                    settings = settings,
-                    previewEnabled = previewEnabled,
-                    onTogglePreview = { previewEnabled = !previewEnabled }
-                )
-            }
-
-            // 4. Quick Presets Strip
-            item {
-                SectionCard(
-                    title = "Quick Prescription Presets",
-                    subtitle = "One-tap reading glass strengths and comfort profiles"
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        BuiltInPresets.all.forEach { preset ->
-                            val selected = settings.activePresetId == preset.id
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (selected) OpticalCyan.copy(alpha = 0.20f) else OpticalSurfaceElevated,
-                                border = BorderStroke(1.dp, if (selected) OpticalCyan else OpticalBorder),
-                                modifier = Modifier.clickable { onApplyPreset(preset) }
-                            ) {
-                                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                                    Text(
-                                        text = preset.title,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = if (selected) OpticalCyan else OpticalTextPrimary
-                                    )
-                                    Text(
-                                        text = preset.subtitle,
-                                        fontSize = 11.sp,
-                                        color = OpticalTextSecondary
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 5. Eyeglass Prescription (Rx) Calibration
-            item {
-                SectionCard(
-                    title = "Eyeglass Prescription (Rx)",
-                    subtitle = "Match your reading or distance glasses in 0.25D steps",
-                    trailing = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "Auto-Cal",
-                                fontSize = 12.sp,
-                                color = OpticalTeal,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Switch(
-                                checked = settings.autoCalibrateFromRx,
-                                onCheckedChange = onSetAutoCalibrate,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color(0xFF031F1B),
-                                    checkedTrackColor = OpticalTeal
-                                )
-                            )
-                        }
-                    }
-                ) {
-                    val rx = settings.prescription
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        val sphSign = if (rx.sphereDiopters >= 0f) "+" else ""
-                        DiopterStepperTile(
-                            label = "SPHERE (SPH)",
-                            valueText = "$sphSign${"%.2f".format(rx.sphereDiopters)}",
-                            caption = if (rx.sphereDiopters >= 0f) "Reading / Hyperopia" else "Myopia",
-                            onDecrement = { onStepSphere(-0.25f) },
-                            onIncrement = { onStepSphere(+0.25f) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        DiopterStepperTile(
-                            label = "READING ADD",
-                            valueText = "+${"%.2f".format(rx.readingAddDiopters)}",
-                            caption = "Near-vision boost",
-                            onDecrement = { onStepAdd(-0.25f) },
-                            onIncrement = { onStepAdd(+0.25f) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        DiopterStepperTile(
-                            label = "CYLINDER (CYL)",
-                            valueText = "${"%.2f".format(rx.cylinderDiopters)}",
-                            caption = "Astigmatism",
-                            onDecrement = { onStepCylinder(-0.25f) },
-                            onIncrement = { onStepCylinder(+0.25f) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(OpticalSurfaceElevated)
-                                .padding(12.dp)
-                        ) {
-                            Text(
-                                text = "EFFECTIVE POWER",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = OpticalTextSecondary
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = rx.formattedDiopterBadge(),
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = OpticalTeal
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Axis ${rx.axisDegrees}° • ${rx.readingDistanceCm} cm",
-                                fontSize = 11.sp,
-                                color = OpticalTextSecondary
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    LabeledSliderRow(
-                        label = "Astigmatism Axis",
-                        valueText = "${rx.axisDegrees}°",
-                        value = rx.axisDegrees.toFloat(),
-                        valueRange = 0f..180f,
-                        onValueChange = { onSetAxis(it.roundToInt()) },
-                        accentColor = OpticalTeal
-                    )
-
-                    LabeledSliderRow(
-                        label = "Typical Phone Reading Distance",
-                        valueText = "${rx.readingDistanceCm} cm",
-                        value = rx.readingDistanceCm.toFloat(),
-                        valueRange = 20f..50f,
-                        onValueChange = { onSetDistance(it.roundToInt()) },
-                        accentColor = OpticalCyan
-                    )
-                }
-            }
-
-            // 6. Overlay Lens Mode Selection
-            item {
-                SectionCard(
-                    title = "Overlay Lens Mode",
-                    subtitle = "Choose how ClearLens displays over your apps"
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        LensModeOptionCard(
-                            mode = LensMode.MAGNIFIER_LOUPE,
-                            icon = Icons.Rounded.Search,
-                            selected = settings.lensMode == LensMode.MAGNIFIER_LOUPE,
-                            badge = "Live Zoom + Sharpen",
-                            onClick = { onSelectLensMode(LensMode.MAGNIFIER_LOUPE) }
-                        )
-                        LensModeOptionCard(
-                            mode = LensMode.READING_APERTURE,
-                            icon = Icons.Rounded.FilterCenterFocus,
-                            selected = settings.lensMode == LensMode.READING_APERTURE,
-                            badge = "Touch-Through",
-                            onClick = { onSelectLensMode(LensMode.READING_APERTURE) }
-                        )
-                        LensModeOptionCard(
-                            mode = LensMode.FULL_FILTER,
-                            icon = Icons.Rounded.Layers,
-                            selected = settings.lensMode == LensMode.FULL_FILTER,
-                            badge = "Touch-Through",
-                            onClick = { onSelectLensMode(LensMode.FULL_FILTER) }
-                        )
-                    }
-                }
-            }
-
-            // 7. Optical Clarity & Filter Fine-Tuning
-            item {
-                SectionCard(
-                    title = "Optical Lens & Filter Fine-Tuning",
-                    subtitle = "Dial in magnification, sharpening, contrast, tint, and anti-glare"
-                ) {
-                    LabeledSliderRow(
-                        label = "Lens Magnification",
-                        valueText = "${"%.2f".format(settings.magnification)}x",
-                        value = settings.magnification,
-                        valueRange = 1.0f..4.0f,
-                        onValueChange = onSetMagnification,
-                        accentColor = OpticalCyan
-                    )
-                    LabeledSliderRow(
-                        label = "Edge Sharpening (Deconvolution)",
-                        valueText = "${(settings.edgeSharpening * 100).roundToInt()}%",
-                        value = settings.edgeSharpening,
-                        valueRange = 0f..1f,
-                        onValueChange = onSetEdgeSharpening,
-                        accentColor = OpticalTeal
-                    )
-                    LabeledSliderRow(
-                        label = "Contrast & Crispness Boost",
-                        valueText = "${(settings.contrastBoost * 100).roundToInt()}%",
-                        value = settings.contrastBoost,
-                        valueRange = 0f..1f,
-                        onValueChange = onSetContrastBoost,
-                        accentColor = OpticalCyan
-                    )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Optical Color Filter",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = OpticalTextPrimary
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ColorFilterPreset.entries.forEach { preset ->
-                            val selected = settings.colorPreset == preset
-                            val swatch = Color(preset.tintRed, preset.tintGreen, preset.tintBlue)
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (selected) OpticalCyan.copy(alpha = 0.18f) else OpticalSurfaceElevated,
-                                border = BorderStroke(1.dp, if (selected) OpticalCyan else OpticalBorder),
-                                modifier = Modifier.clickable { onSelectColorPreset(preset) }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
+                                WidgetDockSide.entries.forEach { side ->
+                                    val selected = settings.widgetDockSide == side
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (selected) EmeraldPrimary else SandSurface,
+                                        border = BorderStroke(1.dp, if (selected) EmeraldPrimary else SandBorder),
                                         modifier = Modifier
-                                            .size(14.dp)
-                                            .clip(CircleShape)
-                                            .background(swatch)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                            .weight(1f)
+                                            .clickable { onSetDockSide(side) }
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.padding(vertical = 10.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = side.displayName,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp,
+                                                color = if (selected) Color.White else InkPrimary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            StudioSliderRow(
+                                label = "Capsule Opacity",
+                                valueText = "${(settings.widgetOpacity * 100).roundToInt()}%",
+                                value = settings.widgetOpacity,
+                                valueRange = 0.22f..0.95f,
+                                onValueChange = onSetWidgetOpacity,
+                                accentColor = EmeraldPrimary
+                            )
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(SandSurface)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = preset.displayName,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) OpticalCyan else OpticalTextPrimary
+                                        text = "Top Diopter HUD Toast",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.5.sp,
+                                        color = InkPrimary
+                                    )
+                                    Text(
+                                        text = "Briefly show active Rx pill while scrolling",
+                                        fontSize = 11.5.sp,
+                                        color = InkSecondary
                                     )
                                 }
+                                Switch(
+                                    checked = settings.showDiopterHud,
+                                    onCheckedChange = onSetShowHud,
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.White,
+                                        checkedTrackColor = EmeraldPrimary
+                                    )
+                                )
                             }
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    LabeledSliderRow(
-                        label = "Color Filter Intensity",
-                        valueText = "${(settings.tintIntensity * 100).roundToInt()}%",
-                        value = settings.tintIntensity,
-                        valueRange = 0f..0.85f,
-                        onValueChange = onSetTintIntensity,
-                        accentColor = OpticalAmber
-                    )
-                    LabeledSliderRow(
-                        label = "Anti-Glare Dimming",
-                        valueText = "${(settings.glareDimming * 100).roundToInt()}%",
-                        value = settings.glareDimming,
-                        valueRange = 0f..0.70f,
-                        onValueChange = onSetGlareDimming,
-                        accentColor = OpticalAmber
-                    )
                 }
             }
 
-            // 8. Pinhole Aperture & Floating Widget Settings
-            item {
-                SectionCard(
-                    title = "Pinhole Reading Band & Floating Widget",
-                    subtitle = "Customize reading focus strip and translucent floating bubble"
-                ) {
-                    LabeledSliderRow(
-                        label = "Reading Band Height",
-                        valueText = "${(settings.apertureHeightFraction * 100).roundToInt()}%",
-                        value = settings.apertureHeightFraction,
-                        valueRange = 0.14f..0.48f,
-                        onValueChange = onSetApertureHeight,
-                        accentColor = OpticalTeal
-                    )
-                    LabeledSliderRow(
-                        label = "Reading Band Vertical Position",
-                        valueText = "${(settings.apertureVerticalCenter * 100).roundToInt()}%",
-                        value = settings.apertureVerticalCenter,
-                        valueRange = 0.20f..0.80f,
-                        onValueChange = onSetApertureCenter,
-                        accentColor = OpticalTeal
-                    )
-                    LabeledSliderRow(
-                        label = "Peripheral Mask Opacity",
-                        valueText = "${(settings.apertureSurroundOpacity * 100).roundToInt()}%",
-                        value = settings.apertureSurroundOpacity,
-                        valueRange = 0.25f..0.88f,
-                        onValueChange = onSetApertureSurround,
-                        accentColor = OpticalCyan
-                    )
-                    LabeledSliderRow(
-                        label = "Floating Widget Opacity",
-                        valueText = "${(settings.widgetOpacity * 100).roundToInt()}%",
-                        value = settings.widgetOpacity,
-                        valueRange = 0.20f..0.95f,
-                        onValueChange = onSetWidgetOpacity,
-                        accentColor = OpticalCyan
-                    )
-                }
-            }
-
-            item { Spacer(modifier = Modifier.height(16.dp)) }
+            item { Spacer(modifier = Modifier.height(12.dp)) }
         }
     }
 }
 
 @Composable
-private fun StatusPill(
-    text: String,
+private fun PermissionBadge(
+    label: String,
     ok: Boolean,
-    onClick: (() -> Unit)?
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = if (ok) OpticalTeal.copy(alpha = 0.14f) else OpticalAmber.copy(alpha = 0.18f),
-        border = BorderStroke(1.dp, if (ok) OpticalTeal.copy(alpha = 0.45f) else OpticalAmber),
-        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+        shape = RoundedCornerShape(14.dp),
+        color = if (ok) EmeraldSoft else AmberSoft,
+        border = BorderStroke(1.dp, if (ok) EmeraldPrimary.copy(alpha = 0.5f) else AmberGold),
+        modifier = modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
         ) {
             Icon(
                 imageVector = if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
                 contentDescription = null,
-                tint = if (ok) OpticalTeal else OpticalAmber,
-                modifier = Modifier.size(14.dp)
+                tint = if (ok) EmeraldPrimary else AmberGold,
+                modifier = Modifier.size(15.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = text,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (ok) OpticalTeal else OpticalAmber
+                text = label,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (ok) EmeraldDeep else Color(0xFF92400E)
             )
-        }
-    }
-}
-
-@Composable
-private fun LensModeOptionCard(
-    mode: LensMode,
-    icon: ImageVector,
-    selected: Boolean,
-    badge: String,
-    onClick: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) OpticalCyan.copy(alpha = 0.14f) else OpticalSurfaceElevated,
-        border = BorderStroke(1.2.dp, if (selected) OpticalCyan else OpticalBorder),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (selected) OpticalCyan.copy(alpha = 0.22f) else OpticalSurface),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (selected) OpticalCyan else OpticalTextSecondary
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = mode.displayName,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (selected) OpticalCyan else OpticalTextPrimary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = OpticalSurface
-                    ) {
-                        Text(
-                            text = badge,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = OpticalTeal,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = mode.description,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = OpticalTextSecondary
-                )
-            }
         }
     }
 }

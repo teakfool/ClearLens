@@ -3,11 +3,12 @@ package com.clearlens.app.ui
 import androidx.lifecycle.ViewModel
 import com.clearlens.app.data.LensSettingsRepository
 import com.clearlens.app.engine.PrescriptionCalculator
-import com.clearlens.app.model.ColorFilterPreset
-import com.clearlens.app.model.LensMode
 import com.clearlens.app.model.LensSettings
+import com.clearlens.app.model.OpticalFilterProfile
 import com.clearlens.app.model.OverlayRuntimeState
+import com.clearlens.app.model.ScrollRxMode
 import com.clearlens.app.model.VisionPreset
+import com.clearlens.app.model.WidgetDockSide
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
 
@@ -22,7 +23,13 @@ class MainViewModel : ViewModel() {
 
     fun stepSphere(delta: Float) {
         LensSettingsRepository.updateSettings { current ->
-            PrescriptionCalculator.stepSphere(current, delta)
+            PrescriptionCalculator.stepSphere(current, delta, updateBase = true)
+        }
+    }
+
+    fun setSphere(diopters: Float) {
+        LensSettingsRepository.updateSettings { current ->
+            PrescriptionCalculator.setSphere(current, diopters, updateBase = true)
         }
     }
 
@@ -77,33 +84,12 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    fun setLensMode(mode: LensMode) {
-        LensSettingsRepository.updateSettings { it.copy(lensMode = mode, isLensEnabled = true) }
-    }
-
-    fun setMagnification(value: Float) {
-        LensSettingsRepository.updateSettings {
-            it.copy(magnification = value.coerceIn(1.0f, 4.0f), activePresetId = null)
-        }
-    }
-
-    fun setEdgeSharpening(value: Float) {
-        LensSettingsRepository.updateSettings {
-            it.copy(edgeSharpening = value.coerceIn(0f, 1f), activePresetId = null)
-        }
-    }
-
-    fun setContrastBoost(value: Float) {
-        LensSettingsRepository.updateSettings {
-            it.copy(contrastBoost = value.coerceIn(0f, 1f), activePresetId = null)
-        }
-    }
-
-    fun setColorPreset(preset: ColorFilterPreset) {
+    fun setFilterProfile(profile: OpticalFilterProfile) {
         LensSettingsRepository.updateSettings {
             it.copy(
-                colorPreset = preset,
-                tintIntensity = preset.defaultIntensity,
+                filterProfile = profile,
+                tintIntensity = profile.defaultTintIntensity,
+                isFilterEnabled = true,
                 activePresetId = null
             )
         }
@@ -111,7 +97,13 @@ class MainViewModel : ViewModel() {
 
     fun setTintIntensity(value: Float) {
         LensSettingsRepository.updateSettings {
-            it.copy(tintIntensity = value.coerceIn(0f, 0.85f), activePresetId = null)
+            it.copy(tintIntensity = value.coerceIn(0f, 0.80f), activePresetId = null)
+        }
+    }
+
+    fun setClarityContrast(value: Float) {
+        LensSettingsRepository.updateSettings {
+            it.copy(clarityContrast = value.coerceIn(0f, 1f), activePresetId = null)
         }
     }
 
@@ -121,32 +113,39 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    fun setApertureHeight(value: Float) {
+    fun setPeripheralVignette(value: Float) {
         LensSettingsRepository.updateSettings {
-            it.copy(apertureHeightFraction = value.coerceIn(0.14f, 0.48f))
+            it.copy(peripheralVignette = value.coerceIn(0f, 0.80f), activePresetId = null)
         }
     }
 
-    fun setApertureVerticalCenter(value: Float) {
-        LensSettingsRepository.updateSettings {
-            it.copy(apertureVerticalCenter = value.coerceIn(0.20f, 0.80f))
-        }
+    fun setAstigmatismAxisGuide(enabled: Boolean) {
+        LensSettingsRepository.updateSettings { it.copy(astigmatismAxisGuide = enabled) }
     }
 
-    fun setApertureSurroundOpacity(value: Float) {
-        LensSettingsRepository.updateSettings {
-            it.copy(apertureSurroundOpacity = value.coerceIn(0.25f, 0.88f))
-        }
+    fun setScrollRxMode(mode: ScrollRxMode) {
+        LensSettingsRepository.updateSettings { it.copy(scrollRxMode = mode) }
+    }
+
+    fun setScrollSensitivity(value: Float) {
+        LensSettingsRepository.updateSettings { it.copy(scrollSensitivity = value.coerceIn(0.1f, 1f)) }
+    }
+
+    fun setScrollDiopterSpan(span: Float) {
+        val snapped = ((span * 4f).roundToInt() / 4f).coerceIn(0.50f, 3.00f)
+        LensSettingsRepository.updateSettings { it.copy(scrollDiopterSpan = snapped) }
+    }
+
+    fun setWidgetDockSide(side: WidgetDockSide) {
+        LensSettingsRepository.updateSettings { it.copy(widgetDockSide = side) }
     }
 
     fun setWidgetOpacity(value: Float) {
-        LensSettingsRepository.updateSettings {
-            it.copy(widgetOpacity = value.coerceIn(0.20f, 0.95f))
-        }
+        LensSettingsRepository.updateSettings { it.copy(widgetOpacity = value.coerceIn(0.22f, 0.95f)) }
     }
 
-    fun toggleLensEnabled() {
-        LensSettingsRepository.updateSettings { it.copy(isLensEnabled = !it.isLensEnabled) }
+    fun setShowDiopterHud(show: Boolean) {
+        LensSettingsRepository.updateSettings { it.copy(showDiopterHud = show) }
     }
 
     fun resetDefaults() {

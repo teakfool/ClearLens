@@ -1,71 +1,52 @@
 <div align="center">
 
-# ClearLens
+# ClearLens 2.0
 
-### Android Prescription Vision & Reading Glasses Overlay
+### Full-Screen Android Prescription Filter & Scroll-Linked Rx Overlay
 
-*Read your phone comfortably without reaching for your reading glasses — customizable eyeglass prescription calibration, live optical magnifier & sharpening lens, pinhole glare-reduction reading band, translucent floating widget, and on-the-fly adjustment menu.*
+*Read comfortably across every app on your phone without reaching for your glasses — redesigned in a Warm Ivory & Deep Optical Emerald studio UI with an edge-to-edge full-screen optical filter that adapts its prescription as you scroll.*
 
-[![Android](https://img.shields.io/badge/Android-10%20%E2%80%93%2015%20(API%2029%E2%80%9335)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
-[![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
-[![Download APK](https://img.shields.io/badge/Download-ClearLens%20v1.0.0%20APK%20(1.8%20MB)-38BDF8?style=for-the-badge&logo=github)](https://github.com/teakfool/ClearLens/raw/main/releases/ClearLens-v1.0.0.apk)
-[![License: MIT](https://img.shields.io/badge/License-MIT-2DD4BF?style=for-the-badge)](LICENSE)
+[![Android](https://img.shields.io/badge/Android-10%20%E2%80%93%2015%20(API%2029%E2%80%9335)-0F6E5C?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-1A2120?style=for-the-badge&logo=kotlin&logoColor=F5B942)](https://kotlinlang.org)
+[![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-0F6E5C?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
+[![Download APK](https://img.shields.io/badge/Download-ClearLens%20v2.0.0%20APK-D97706?style=for-the-badge&logo=github)](https://github.com/teakfool/ClearLens/raw/main/releases/ClearLens-v2.0.0.apk)
+[![License: MIT](https://img.shields.io/badge/License-MIT-0A4B3E?style=for-the-badge)](LICENSE)
 
 <br/>
 
-![ClearLens Overview Banner](docs/screenshots/banner-overview.png)
+![ClearLens 2.0 Overview Banner](docs/screenshots/banner-overview.png)
 
 </div>
 
 ---
 
-## Download APK
+## Download APK (v2.0.0)
 
-> **Ready to install on any Android 10+ device (Pixel, Samsung One UI, OnePlus, etc.) — compact R8-optimized 1.8 MB signed APK:**
+> **Ready to install on any Android 10+ device (Pixel, Samsung One UI, OnePlus, etc.) — compact R8-optimized signed APK:**
 
-- **Direct APK Download:** [**`ClearLens-v1.0.0.apk` (1.8 MB)**](https://github.com/teakfool/ClearLens/raw/main/releases/ClearLens-v1.0.0.apk)
-- **GitHub Release Page:** [ClearLens v1.0.0 Release](https://github.com/teakfool/ClearLens/releases/tag/v1.0.0)
-- **SHA-256:** `4bbee41085da3a408a8c2196d60ae4ea982a9d5a33efbc0e64476852cf9f1cb7`
-
----
-
-## What Is ClearLens?
-
-**ClearLens** is an Android system-wide overlay app designed to help you read your smartphone screen comfortably when you take your reading glasses off (or leave them in another room).
-
-Rather than forcing you into a separate reader app, ClearLens runs as a lightweight overlay **on top of every app on your phone** — eBooks, web browsers, news articles, text messages, emails, and PDFs. It opens immediately to a full prescription & filter dashboard with a prominent **Launch ClearLens Overlay** button. Once launched, a **transparent, edge-snapping floating widget** stays subtly accessible over your apps; tap it at any time to open a **Floating Quick-Adjust Menu** and dial in diopter strength, zoom, edge sharpening, contrast, or color filters on the fly.
+- **Direct APK Download:** [**`ClearLens-v2.0.0.apk` (1.8 MB)**](https://github.com/teakfool/ClearLens/raw/main/releases/ClearLens-v2.0.0.apk)
+- **GitHub Release Page:** [ClearLens v2.0.0 Release](https://github.com/teakfool/ClearLens/releases/tag/v2.0.0)
+- **SHA-256:** `be4c88ae6b693dd78824b97cd0fe8a4e38f4760ae6b0bd0657b0f1665df4f326`
 
 ---
 
-## Key Features
+## What's New in ClearLens 2.0
 
-### 1. Eyeglass Prescription (`Rx`) Calibration Engine
-- Configure your real prescription values in **0.25D** clinical steps:
-  - **Sphere (`SPH`)**: `-6.00D` to `+4.00D` (Presbyopia / Hyperopia / Myopia)
-  - **Reading `ADD`**: `+0.00D` to `+3.50D` (near-vision boost)
-  - **Cylinder (`CYL`) & Axis (`0°–180°`)**: Astigmatism directional sharpening kernel aligned to your blur meridian
-  - **Reading Distance**: `20 cm – 50 cm` phone holding distance compensation
-- **Auto-Calibration (`PrescriptionCalculator`)** translates your prescription into balanced magnification, radial unsharp-mask sharpening, contrast gain, and glare reduction — while allowing manual override of every single parameter.
-- **6 One-Tap Presets**: `+1.25 Light`, `+2.00 Reader`, `+3.00 Strong`, `-1.50 Myopia`, `Astigmatism`, and `Night Read`.
-- **Live Jaeger Reading Preview**: Test your settings on real fine print directly inside the launch screen with a 1-tap `Lens ON / Original` comparison toggle before starting the overlay.
+1. **100% Full-Screen Edge-to-Edge Optical Prescription Filter**
+   - Covers the entire smartphone display continuously without boxing off a partial window — 100% touch-through so you tap, swipe, and scroll normally in every app.
+   - Couples your eyeglass prescription (`Sphere`, `Reading ADD`, `Cylinder`, `Axis`, `Reading Distance`) directly to full-screen spectral warmth/crispness, anti-glare luminance attenuation, radial peripheral focus vignetting, and directional astigmatism meridian balance.
+   - No `MediaProjection` screen-recording prompts required — launches instantly and uses minimal battery.
 
-### 2. Three Optical Overlay Modes
-| Mode | How It Works | Touch Behavior |
-| :--- | :--- | :--- |
-| **Live Magnifier Lens** | Captures the reading zone underneath via `MediaProjection` + `ImageReader` and renders a draggable optical reading lens above it with **1.0x–4.0x magnification**, **real-time 3×3 unsharp-mask edge sharpening**, **anisotropic astigmatism axis compensation**, contrast expansion, and warm tinting. | Scroll & tap normally right inside the teal **Reading Zone** reticle beneath the lens (zero feedback loop!). |
-| **Pinhole Reading Band** | Masks peripheral glare above and below your active reading strip (`FilterOverlayView`), mimicking the **optical pinhole effect** to reduce crowding and narrow pupil aperture for sharper perceived focus. | **100% touch-through** across the entire screen — no screen capture required. |
-| **Full-Screen Clarity Filter** | Applies customizable optical color filters (`Crystal Clear`, `Warm Paper`, `Amber Blue-Block`, `Crisp High-Contrast`, `Night Soft`, `Cool Daylight`) and anti-glare dimming over the whole display. | **100% touch-through** across the entire screen. |
+2. **Scroll-Linked Prescription Engine (`Scroll-Rx`)**
+   - **App-Scroll Live Rx (`ClearLensScrollService`)**: Enable the optional privacy-first scroll listener (`TYPE_VIEW_SCROLLED` only, `canRetrieveWindowContent="false"`) so scrolling naturally inside *any* app on your phone dynamically adapts the full-screen filter's prescription in `0.25D` increments within your chosen comfort span (`±0.50D` to `±3.00D`).
+   - **Scroll Focus Boost**: Boosts optical clarity and glare control dynamically while text is in motion, then settles cleanly when you pause on a paragraph.
+   - **Vertical Slide-to-Dial Edge Capsule**: Swipe up (`+0.25D`) or down (`−0.25D`) directly on the translucent edge capsule at any time—works immediately even without Accessibility enabled!
+   - **1-Tap Full-Screen Scroll-to-Tune**: Tap **Scroll Tune** in the floating drawer to swipe up/down anywhere on your screen over live text until it feels right, then tap **Lock & Resume App**.
 
-### 3. Transparent Floating Widget & On-the-Fly Floating Menu
-- **Translucent Floating Bubble (`FloatingWidgetView`)**: Customizable opacity (`20% – 95%`), displays your active diopter badge (e.g., `+2.0D`), drags smoothly anywhere, and snaps gently to the nearest left/right edge so it never blocks your text.
-- **Floating Quick-Adjust Menu (`FloatingMenuView`)**: Tap the floating widget from inside *any* app to:
-  - Toggle the lens **ON / OFF** instantly
-  - Step prescription strength **`− 0.25D` / `+ 0.25D`**
-  - Switch between **Filter**, **Aperture**, and **Magnifier** modes
-  - Tap quick presets (`+1.25`, `+2.00`, `+3.00`, `Night`)
-  - Drag live sliders for **Magnification**, **Edge Sharpening**, **Contrast Boost**, **Warm / Blue-Light Filter**, **Anti-Glare Dimming**, and **Reading Band Position**
-  - Jump back to **Full Settings** or **Stop Overlay** cleanly
+3. **Redesigned Warm Ivory & Deep Optical Emerald UI + Widget**
+   - **App Studio**: Warm Linen Ivory surfaces (`#F6F3EC`), Deep Optical Emerald accents (`#0F6E5C`), Amber Gold prescription highlights (`#D97706`), a Dark Espresso Optical Stage hero with an interactive horizontal Diopter Ruler (`-6.00D` to `+4.50D`), and a clean 3-tab workspace (`Prescription` | `Optical Filter` | `Scroll & Widget`).
+   - **Translucent Vertical Edge Capsule**: Sleek frosted ivory-and-emerald edge tab showing active diopter strength (`+2.0` / `DIOPTER`) with gold scroll chevrons (`▲` / `▼`), tap-to-open drawer, slide-to-dial prescription, and long-press repositioning on the left or right edge.
+   - **Bottom-Anchored Floating Drawer**: Opens cleanly over the lower third of the screen so the upper ~60% of your article stays completely unobstructed while you fine-tune prescription, scroll mode, filter tint swatches, and anti-glare vignette live.
 
 ---
 
@@ -74,26 +55,26 @@ Rather than forcing you into a separate reader app, ClearLens runs as a lightwei
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/screenshots/01-main-settings.png" alt="Main Launch & Prescription Settings Screen" width="340" /><br/>
-      <b>1. Main Launch &amp; Prescription Settings</b><br/>
-      <sub>Opens directly to all Rx controls, presets, live Jaeger reading preview, fine-tune sliders, and sticky Launch CTA.</sub>
+      <img src="docs/screenshots/01-main-settings.png" alt="ClearLens 2.0 Warm Ivory and Deep Emerald Studio UI" width="340" /><br/>
+      <b>1. Warm Ivory &amp; Emerald Studio + Rx Dial</b><br/>
+      <sub>Espresso Optical Stage live simulation, horizontal precision diopter dial (<code>-6.0D</code> to <code>+4.5D</code>), 3-tab workspace, and 2×2 Optometry Rx grid.</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/screenshots/02-floating-widget.png" alt="Translucent Floating Widget and Pinhole Reading Band" width="340" /><br/>
-      <b>2. Translucent Floating Widget &amp; Pinhole Reading Band</b><br/>
-      <sub>Touch-through pinhole reading band reduces peripheral glare while the translucent <code>+2.0D</code> widget stays docked on the edge.</sub>
+      <img src="docs/screenshots/02-floating-widget.png" alt="Full-Screen Optical Filter with Top Diopter HUD and Vertical Edge Capsule" width="340" /><br/>
+      <b>2. Full-Screen Filter + Live Scroll-Rx HUD</b><br/>
+      <sub>100% edge-to-edge touch-through filter adapts as you scroll any app, with top Emerald &amp; Gold HUD pill and translucent slide-to-dial edge capsule.</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/screenshots/03-floating-menu.png" alt="Floating Quick-Adjust Menu over a Reading App" width="340" /><br/>
-      <b>3. On-the-Fly Floating Quick-Adjust Menu</b><br/>
-      <sub>Tap the floating widget over any app to step diopters (<code>±0.25D</code>), switch lens modes, or adjust live sliders without leaving your page.</sub>
+      <img src="docs/screenshots/03-floating-menu.png" alt="Bottom-Anchored Warm Ivory and Emerald Floating Drawer" width="340" /><br/>
+      <b>3. Bottom-Anchored Floating Drawer</b><br/>
+      <sub>Tap the edge capsule to adjust diopters, switch scroll-Rx modes, pick from 6 optical lens swatches, or tune filter depth without blocking your reading area.</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/screenshots/04-reading-lens-overlay.png" alt="Live Magnifier Reading Lens with Target Reading Zone" width="340" /><br/>
-      <b>4. Live Magnifier &amp; Sharpening Lens</b><br/>
-      <sub>Draggable optical glass lens magnifies and sharpens the scroll-through reading zone directly underneath it in real time.</sub>
+      <img src="docs/screenshots/04-scroll-to-tune.png" alt="Full-Screen Scroll-to-Tune Calibration Mode" width="340" /><br/>
+      <b>4. One-Tap Full-Screen Scroll-to-Tune</b><br/>
+      <sub>Swipe up or down anywhere over your live page to sweep prescription strength smoothly, then tap <b>Lock &amp; Resume App</b>.</sub>
     </td>
   </tr>
 </table>
@@ -102,93 +83,81 @@ Rather than forcing you into a separate reader app, ClearLens runs as a lightwei
 
 ## Installation & Setup (Android)
 
-1. Download [**`ClearLens-v1.0.0.apk`**](https://github.com/teakfool/ClearLens/raw/main/releases/ClearLens-v1.0.0.apk) on your Android device (Android 10 / API 29 or newer).
-2. Open the downloaded `.apk` file and allow **"Install unknown apps"** for your browser or file manager if prompted.
-3. Launch **ClearLens**:
-   - Dial in your eyeglass prescription (or choose a quick preset like `+2.00 Reader`) and test clarity in the **Live Reading Preview** card.
-   - Tap **Grant Overlay Permission** (one-time Android `Display over other apps` permission).
-   - Tap **Launch ClearLens Overlay** — if using **Live Magnifier Lens**, approve Android's screen-capture prompt once (selecting **Entire screen** for full-screen magnification).
-4. Switch to any app you want to read and tap the translucent floating **`+2.0D`** bubble anytime to fine-tune settings on the fly!
-
-> **Android 14 / 15 / Samsung One UI Compatibility:** ClearLens declares proper `specialUse` and `mediaProjection` foreground service types and registers `MediaProjection.Callback` before virtual display creation to comply with Android 14–15 security requirements.
+1. Download [**`ClearLens-v2.0.0.apk`**](https://github.com/teakfool/ClearLens/raw/main/releases/ClearLens-v2.0.0.apk) on your Android device (Android 10 / API 29 or newer).
+2. Open the downloaded `.apk` and allow **"Install unknown apps"** for your browser or file manager if prompted.
+3. Open **ClearLens**:
+   - Use the top **Optical Stage Diopter Dial** or the **Prescription** tab to dial in your eyeglass prescription (or choose a quick preset).
+   - Tap **Grant Overlay Permission** once to allow `Display over other apps`.
+   - *(Optional, recommended)* Tap **Enable Scroll-Rx** → turn on **ClearLens Scroll-Rx Sync** in Android Accessibility Settings so scrolling inside any app dynamically modulates your full-screen prescription filter.
+   - Tap **Launch Full-Screen Filter**!
+4. Open any reading app, browser, or messaging app:
+   - Scroll normally while ClearLens adapts the full-screen filter in real time.
+   - Slide up/down directly on the translucent **Edge Capsule** to step `±0.25D` anytime, or tap it to open the **Bottom Floating Drawer**.
 
 ---
 
-## Project Organization & Architecture
+## Project Architecture
 
 ```text
 ClearLens/
 ├── app/src/main/
-│   ├── AndroidManifest.xml                    # Overlay & FGS (specialUse + mediaProjection) declarations
+│   ├── AndroidManifest.xml                    # SYSTEM_ALERT_WINDOW, specialUse FGS, ClearLensScrollService
+│   ├── res/xml/accessibility_scroll_service.xml # Scroll-only Accessibility config (canRetrieveWindowContent="false")
 │   └── java/com/clearlens/app/
-│       ├── ClearLensApplication.kt            # Repository initialization
+│       ├── ClearLensApplication.kt            # Repository bootstrap
 │       ├── model/
-│       │   ├── PrescriptionProfile.kt         # EyeglassPrescription, LensSettings, LensMode, ColorFilterPreset, BuiltInPresets
-│       │   └── OverlayState.kt                # Live service & capture runtime status
+│       │   ├── PrescriptionProfile.kt         # EyeglassPrescription, LensSettings, OpticalFilterProfile, ScrollRxMode, BuiltInPresets
+│       │   └── OverlayState.kt                # Live service, drawer, Scroll-Tune, Accessibility & HUD state
 │       ├── engine/
-│       │   ├── PrescriptionCalculator.kt      # Clinical Rx (SPH, ADD, CYL, Axis, Distance) -> optical calibration
-│       │   └── OpticalImageProcessor.kt       # Real-time 3x3 unsharp mask + directional astigmatism kernel + contrast/tint
+│       │   ├── PrescriptionCalculator.kt      # Maps clinical Rx -> full-screen tint, glare, radial vignette & astigmatism axis
+│       │   ├── ScrollPrescriptionEngine.kt    # Translates app scroll events & direct drags into quantized 0.25D shifts
+│       │   └── OpticalImageProcessor.kt       # Unsharp-mask & directional optical processing utilities
 │       ├── data/
-│       │   └── LensSettingsRepository.kt      # SharedPreferences + StateFlow live sync between UI & overlay service
+│       │   └── LensSettingsRepository.kt      # SharedPreferences + StateFlow shared across Activity & Services
 │       ├── service/
-│       │   ├── LensOverlayService.kt          # Foreground service orchestrating WindowManager overlay layers
-│       │   ├── ScreenCaptureManager.kt        # MediaProjection + VirtualDisplay + ImageReader real-time pipeline
-│       │   ├── FilterOverlayView.kt           # Touch-through full-screen filter & Pinhole Reading Band
-│       │   ├── MagnifierLoupeView.kt          # Draggable optical reading lens + touch-through TargetReticleView
-│       │   ├── FloatingWidgetView.kt          # Translucent edge-snapping eyeglasses widget with diopter badge
-│       │   └── FloatingMenuView.kt            # On-the-fly floating quick-adjust menu
+│       │   ├── LensOverlayService.kt          # Foreground service managing all full-screen & floating WindowManager layers
+│       │   ├── ClearLensScrollService.kt      # Privacy-first TYPE_VIEW_SCROLLED AccessibilityService for live App-Scroll Rx
+│       │   ├── FilterOverlayView.kt           # 100% full-screen touch-through optical tint, glare & radial vignette overlay
+│       │   ├── FloatingWidgetView.kt          # Translucent vertical Warm Ivory & Emerald Edge Capsule (tap / slide / long-press)
+│       │   ├── FloatingMenuView.kt            # Bottom-anchored Warm Ivory & Emerald floating drawer
+│       │   ├── DiopterHudView.kt              # Auto-fading Emerald & Gold top HUD pill showing live scroll Rx shifts
+│       │   └── ScrollTuneOverlayView.kt       # Optional 1-tap full-screen scroll-to-calibrate overlay
 │       └── ui/
-│           ├── MainActivity.kt                # Permission orchestration (Overlay, Notifications, MediaProjection)
+│           ├── MainActivity.kt                # Overlay, notification & Accessibility Scroll-Rx setup
 │           ├── MainViewModel.kt               # Reactive dashboard state holder
-│           ├── theme/Theme.kt                 # High-legibility dark-optical Material 3 theme
+│           ├── theme/Theme.kt                 # Warm Ivory, Deep Optical Emerald & Amber Gold Material 3 theme
 │           └── screens/
-│               ├── MainDashboardScreen.kt     # Full-settings launch screen + sticky Launch CTA
-│               └── Components.kt              # Live Jaeger preview card, Rx steppers, optical info dialog
+│               ├── MainDashboardScreen.kt     # 3-tab studio dashboard + Espresso Optical Stage hero
+│               └── Components.kt              # OpticalStageHeroCard, OptometryStepperCard, StudioSliderRow, Info Dialog
 ├── app/src/test/java/com/clearlens/app/
-│   ├── PrescriptionCalculatorTest.kt          # Unit tests for diopter & astigmatism calibration
-│   └── OpticalImageProcessorTest.kt           # Unit tests for unsharp mask, contrast, glare, & tint filters
-└── docs/screenshots/                          # UI & overlay documentation screenshots
+│   ├── PrescriptionCalculatorTest.kt          # Full-screen calibration & render-state unit tests
+│   ├── ScrollPrescriptionEngineTest.kt        # App-scroll Rx adaptation, boost & direct capsule dial unit tests
+│   └── OpticalImageProcessorTest.kt           # Edge sharpening & tint unit tests
+└── docs/screenshots/                          # ClearLens v2.0 UI & overlay screenshots
 ```
 
 ---
 
 ## Building from Source
 
-### Prerequisites
-- **JDK 17** or **JDK 21**
-- **Android SDK** with Platform `android-35` and Build Tools `35.0.0` (or Android Studio Ladybug+)
-
-### Commands
-
 ```bash
-# Clone the repository
 git clone https://github.com/teakfool/ClearLens.git
 cd ClearLens
 
-# Run unit tests (PrescriptionCalculator & OpticalImageProcessor)
+# Run unit tests
 ./gradlew testDebugUnitTest
 
-# Build debug & release APKs
-./gradlew assembleDebug assembleRelease
+# Build R8-optimized release APK
+./gradlew assembleRelease
 ```
-
-Compiled APKs are output to:
-- `app/build/outputs/apk/debug/app-debug.apk`
-- `app/build/outputs/apk/release/app-release.apk`
 
 ---
 
 ## Optical Science & Medical Notice
 
-A standard smartphone display emits light from a fixed physical glass plane, so a software-only screen overlay cannot physically refract light rays the way prescription glass lenses or specialized light-field microlens arrays do.
+A standard smartphone display emits light from a fixed glass surface, so a software screen overlay cannot physically refract light rays like prescription glass lenses. ClearLens combines full-screen spectral tinting, diopter-coupled warmth/crispness, anti-glare luminance attenuation, peripheral focus vignetting, and scroll-responsive optical adaptation to reduce visual fatigue and make screen reading more comfortable without glasses.
 
-Instead, **ClearLens** combines proven software visual-assistance techniques mapped to your prescription parameters:
-- **Angular magnification** matched to positive reading diopters (`+D`) and holding distance
-- **High-frequency edge sharpening (unsharp mask)** & **directional astigmatism axis contrast** to counteract perceived letterform blur
-- **Pinhole reading-band peripheral glare masking** to encourage natural pupil constriction (increasing depth of field) and reduce visual crowding
-- **Warm/amber spectral filtering and anti-glare luminance control** to minimize eye fatigue
-
-*ClearLens is a visual-aid accessibility utility intended to make everyday phone reading more comfortable without glasses. It is not a certified medical device and does not replace regular eye exams or prescribed corrective eyewear for driving or safety-critical activities.*
+*ClearLens is a visual-comfort accessibility utility and is not a certified medical device. It does not replace professional eye examinations or prescribed corrective lenses.*
 
 ---
 

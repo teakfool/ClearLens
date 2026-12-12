@@ -6,29 +6,37 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Optical calibration parameters derived from an eyeglass prescription.
+ * Calibrated optical parameters derived from an eyeglass prescription.
  */
 data class CalibratedOpticalParams(
-    val magnification: Float,
-    val edgeSharpening: Float,
-    val contrastBoost: Float,
-    val directionalSharpeningWeight: Float,
-    val directionalAxisDegrees: Int,
-    val recommendedApertureHeightFraction: Float,
-    val recommendedGlareDimming: Float
+    val clarityContrast: Float,
+    val tintIntensity: Float,
+    val glareDimming: Float,
+    val peripheralVignette: Float,
+    val directionalAstigmatismWeight: Float,
+    val directionalAxisDegrees: Int
 )
 
 /**
- * Translates clinical eyeglass prescription metrics (Sphere, Reading ADD, Cylinder, Axis,
- * and working reading distance) into software visual-aid compensation parameters.
- *
- * Optical rationale:
- * - Positive near power (+D, presbyopia/hyperopia) maps smoothly to angular magnification
- *   scaled by holding distance (standard 25–40 cm reference) plus micro-contrast sharpening.
- * - Negative spherical power (-D, myopia) emphasizes high-contrast edge deconvolution and
- *   anti-glare pupil constriction (pinhole reading band) with gentler magnification.
- * - Astigmatism cylinder (CYL) introduces anisotropic directional sharpening aligned
- *   perpendicular to the blurred meridian ([axisDegrees]).
+ * Ready-to-render full-screen filter layer values calculated from the active [LensSettings]
+ * and optional transient scroll-boost factor.
+ */
+data class FullScreenOpticalRenderState(
+    val tintRed: Int,
+    val tintGreen: Int,
+    val tintBlue: Int,
+    val tintAlpha: Float,
+    val glareAlpha: Float,
+    val vignetteAlpha: Float,
+    val vignetteInnerRadiusFraction: Float,
+    val astigmatismSweepAlpha: Float,
+    val axisDegrees: Int,
+    val diopterVisualRatio: Float
+)
+
+/**
+ * Maps clinical eyeglass prescription values (Sphere, Reading ADD, Cylinder, Axis,
+ * and working reading distance) to continuous full-screen optical filter parameters.
  */
 object PrescriptionCalculator {
 
@@ -38,73 +46,132 @@ object PrescriptionCalculator {
         val effectiveNear = rx.effectiveReadingPower
         val absPower = abs(effectiveNear)
         val absCyl = abs(rx.cylinderDiopters)
-
-        // Shorter reading distances increase accommodative demand for presbyopic users.
         val distanceFactor = (REFERENCE_DISTANCE_CM / rx.readingDistanceCm.coerceIn(20, 50)).coerceIn(0.75f, 1.45f)
 
-        // Magnification: +1.00D -> ~1.35x, +2.00D -> ~1.75x, +3.00D -> ~2.20x, +4.00D -> ~2.75x
-        val rawMag = if (effectiveNear >= 0f) {
-            1.0f + (effectiveNear * 0.36f * distanceFactor) + (absCyl * 0.08f)
+        val clarity = (0.18f + absPower * 0.16f * distanceFactor + absCyl * 0.12f).coerceIn(0.10f, 0.95f)
+        val tint = if (effectiveNear >= 0f) {
+            (0.12f + effectiveNear * 0.085f * distanceFactor).coerceIn(0.08f, 0.62f)
         } else {
-            // Mild magnification helps myopic users when holding phone slightly further away
-            1.0f + (absPower * 0.14f) + (absCyl * 0.08f)
+            (0.10f + absPower * 0.05f).coerceIn(0.08f, 0.42f)
         }
-        val magnification = quantize(rawMag.coerceIn(1.0f, 4.0f), 0.05f)
-
-        // Edge sharpening counteracts blur spread; scales with refractive error magnitude.
-        val rawSharpen = (0.14f + absPower * 0.19f + absCyl * 0.15f).coerceIn(0.10f, 0.95f)
-        val edgeSharpening = quantize(rawSharpen, 0.02f)
-
-        // Contrast boost improves figure-ground separation for blurred letterforms.
-        val rawContrast = (0.12f + absPower * 0.11f + absCyl * 0.10f).coerceIn(0.08f, 0.85f)
-        val contrastBoost = quantize(rawContrast, 0.02f)
-
-        // Directional astigmatism sharpening weight (0.0 when no cylinder, up to 1.0 at -3.00D+)
-        val directionalWeight = (absCyl / 2.5f).coerceIn(0f, 1f)
-
-        // Higher prescription benefits from a slightly tighter pinhole reading band to cut glare.
-        val apertureHeight = (0.34f - (absPower * 0.032f)).coerceIn(0.16f, 0.38f)
-
-        // Moderate glare dimming helps constrict the pupil, increasing natural depth of field.
-        val glareDim = (0.08f + absPower * 0.04f + absCyl * 0.03f).coerceIn(0.05f, 0.35f)
+        val glare = (0.08f + absPower * 0.048f + absCyl * 0.04f).coerceIn(0.06f, 0.45f)
+        val vignette = (0.14f + absPower * 0.075f + absCyl * 0.05f).coerceIn(0.10f, 0.65f)
+        val dirWeight = (absCyl / 2.5f).coerceIn(0f, 1f)
 
         return CalibratedOpticalParams(
-            magnification = magnification,
-            edgeSharpening = edgeSharpening,
-            contrastBoost = contrastBoost,
-            directionalSharpeningWeight = directionalWeight,
-            directionalAxisDegrees = normalizeAxis(rx.axisDegrees),
-            recommendedApertureHeightFraction = quantize(apertureHeight, 0.02f),
-            recommendedGlareDimming = quantize(glareDim, 0.02f)
+            clarityContrast = quantize(clarity, 0.02f),
+            tintIntensity = quantize(tint, 0.02f),
+            glareDimming = quantize(glare, 0.02f),
+            peripheralVignette = quantize(vignette, 0.02f),
+            directionalAstigmatismWeight = dirWeight,
+            directionalAxisDegrees = normalizeAxis(rx.axisDegrees)
         )
     }
 
-    /**
-     * Applies calibrated parameters onto an existing [LensSettings] instance while preserving
-     * the user's selected mode, color filter preset, and widget preferences.
-     */
     fun applyCalibration(settings: LensSettings): LensSettings {
         val params = calibrate(settings.prescription)
         return settings.copy(
-            magnification = params.magnification,
-            edgeSharpening = params.edgeSharpening,
-            contrastBoost = params.contrastBoost,
-            apertureHeightFraction = params.recommendedApertureHeightFraction,
-            glareDimming = params.recommendedGlareDimming
+            clarityContrast = params.clarityContrast,
+            tintIntensity = params.tintIntensity,
+            glareDimming = params.glareDimming,
+            peripheralVignette = params.peripheralVignette
         )
     }
 
-    /**
-     * Steps the effective spherical reading strength by [deltaDiopters] (typically ±0.25D)
-     * and optionally recalculates optical compensation parameters.
-     */
-    fun stepSphere(settings: LensSettings, deltaDiopters: Float): LensSettings {
-        val nextSphere = quantize((settings.prescription.sphereDiopters + deltaDiopters).coerceIn(-6.0f, 4.0f), 0.25f)
+    fun stepSphere(
+        settings: LensSettings,
+        deltaDiopters: Float,
+        updateBase: Boolean = true
+    ): LensSettings {
+        val nextSphere = quantize((settings.prescription.sphereDiopters + deltaDiopters).coerceIn(-6.0f, 4.5f), 0.25f)
         val updated = settings.copy(
             prescription = settings.prescription.copy(sphereDiopters = nextSphere),
+            baseSphereDiopters = if (updateBase) nextSphere else settings.baseSphereDiopters,
             activePresetId = null
         )
         return if (updated.autoCalibrateFromRx) applyCalibration(updated) else updated
+    }
+
+    fun setSphere(
+        settings: LensSettings,
+        sphereDiopters: Float,
+        updateBase: Boolean = true
+    ): LensSettings {
+        val snapped = quantize(sphereDiopters.coerceIn(-6.0f, 4.5f), 0.25f)
+        val updated = settings.copy(
+            prescription = settings.prescription.copy(sphereDiopters = snapped),
+            baseSphereDiopters = if (updateBase) snapped else settings.baseSphereDiopters,
+            activePresetId = null
+        )
+        return if (updated.autoCalibrateFromRx) applyCalibration(updated) else updated
+    }
+
+    /**
+     * Computes full-screen optical rendering channels so every 0.25D prescription change
+     * produces a smooth, optically coherent change across the entire display.
+     */
+    fun computeRenderState(
+        settings: LensSettings,
+        transientScrollBoost: Float = 0f
+    ): FullScreenOpticalRenderState {
+        val power = settings.prescription.effectiveReadingPower
+        val absPower = abs(power)
+        val normalizedPower = (absPower / 4.5f).coerceIn(0f, 1f)
+        val boost = transientScrollBoost.coerceIn(0f, 1f)
+
+        // Blend base profile color slightly warmer for positive (+D) reading power,
+        // and slightly crisper/cooler for negative (-D) myopic compensation.
+        val profile = settings.filterProfile
+        val warmBias = if (power > 0f) (power / 4.5f).coerceIn(0f, 1f) * 0.28f else 0f
+        val coolBias = if (power < 0f) (abs(power) / 6.0f).coerceIn(0f, 1f) * 0.26f else 0f
+
+        val r = (profile.tintRed * (1f - coolBias) + 255f * warmBias + 185f * coolBias)
+            .roundToInt().coerceIn(0, 255)
+        val g = (profile.tintGreen * (1f - warmBias * 0.2f) + 225f * coolBias * 0.25f)
+            .roundToInt().coerceIn(0, 255)
+        val b = (profile.tintBlue * (1f - warmBias * 0.65f) + 255f * coolBias * 0.35f)
+            .roundToInt().coerceIn(0, 255)
+
+        val tintAlpha = (
+            settings.tintIntensity * 0.56f +
+                normalizedPower * 0.08f +
+                settings.clarityContrast * 0.05f +
+                boost * 0.05f
+            ).coerceIn(0f, 0.58f)
+
+        val glareAlpha = (
+            settings.glareDimming * 0.68f +
+                boost * 0.06f
+            ).coerceIn(0f, 0.56f)
+
+        // Peripheral glare-reduction vignette tightens gently at higher prescription strengths
+        val vignetteAlpha = (
+            settings.peripheralVignette * 0.64f +
+                normalizedPower * 0.12f +
+                boost * 0.10f
+            ).coerceIn(0f, 0.68f)
+
+        val innerRadius = (0.76f - normalizedPower * 0.16f - boost * 0.05f).coerceIn(0.46f, 0.80f)
+
+        val cylMag = (abs(settings.prescription.cylinderDiopters) / 4.0f).coerceIn(0f, 1f)
+        val astigAlpha = if (cylMag > 0.01f) {
+            (cylMag * 0.16f + if (settings.astigmatismAxisGuide) 0.06f else 0f).coerceIn(0f, 0.24f)
+        } else {
+            0f
+        }
+
+        return FullScreenOpticalRenderState(
+            tintRed = r,
+            tintGreen = g,
+            tintBlue = b,
+            tintAlpha = tintAlpha,
+            glareAlpha = glareAlpha,
+            vignetteAlpha = vignetteAlpha,
+            vignetteInnerRadiusFraction = innerRadius,
+            astigmatismSweepAlpha = astigAlpha,
+            axisDegrees = normalizeAxis(settings.prescription.axisDegrees),
+            diopterVisualRatio = ((power + 6.0f) / 10.5f).coerceIn(0f, 1f)
+        )
     }
 
     fun normalizeAxis(degrees: Int): Int {

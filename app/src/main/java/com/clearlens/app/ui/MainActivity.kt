@@ -1,17 +1,16 @@
 package com.clearlens.app.ui
 
 import android.Manifest
-import android.app.Activity
-import android.content.Context
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,7 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
-import com.clearlens.app.model.LensMode
+import com.clearlens.app.service.ClearLensScrollService
 import com.clearlens.app.service.LensOverlayService
 import com.clearlens.app.ui.screens.MainDashboardScreen
 import com.clearlens.app.ui.theme.ClearLensTheme
@@ -30,12 +29,12 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
     private var hasOverlayPermission by mutableStateOf(false)
-    private var minimizeAfterCapture = false
+    private var isAccessibilityScrollEnabled by mutableStateOf(false)
 
     private val overlayPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        hasOverlayPermission = Settings.canDrawOverlays(this)
+        refreshPermissions()
         if (hasOverlayPermission) {
             Toast.makeText(this, "Overlay permission granted — ready to launch ClearLens!", Toast.LENGTH_SHORT).show()
         }
@@ -44,39 +43,16 @@ class MainActivity : ComponentActivity() {
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {
-        // Proceed regardless; notification permission is optional on older/custom ROMs
-        proceedLaunchOverlay()
-    }
-
-    private val mediaProjectionLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-            LensOverlayService.startWithProjection(this, result.resultCode, result.data!!)
-            if (minimizeAfterCapture) {
-                moveTaskToBack(true)
-            }
-        } else {
-            // Gracefully fall back to touch-through Pinhole Reading Band so the floating widget still launches
-            if (viewModel.settings.value.lensMode == LensMode.MAGNIFIER_LOUPE) {
-                viewModel.setLensMode(LensMode.READING_APERTURE)
-            }
-            LensOverlayService.startOverlay(this)
-            Toast.makeText(
-                this,
-                "Launched in Pinhole Reading Band mode (screen capture declined).",
-                Toast.LENGTH_LONG
-            ).show()
-        }
-        minimizeAfterCapture = false
+        startFullScreenOverlay()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        hasOverlayPermission = Settings.canDrawOverlays(this)
-
-        handleIncomingIntent(intent)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        )
+        refreshPermissions()
 
         setContent {
             ClearLensTheme {
@@ -87,59 +63,60 @@ class MainActivity : ComponentActivity() {
                     settings = settings,
                     runtimeState = runtimeState,
                     hasOverlayPermission = hasOverlayPermission,
+                    isAccessibilityScrollEnabled = isAccessibilityScrollEnabled || runtimeState.isAccessibilityScrollConnected,
                     onRequestOverlayPermission = ::requestOverlayPermission,
+                    onOpenAccessibilitySettings = ::openAccessibilitySettings,
                     onLaunchOverlay = ::launchOverlayFlow,
+                    onLaunchScrollTune = {
+                        if (Settings.canDrawOverlays(this)) {
+                            LensOverlayService.openScrollTune(this)
+                            moveTaskToBack(true)
+                        } else {
+                            requestOverlayPermission()
+                        }
+                    },
                     onStopOverlay = { LensOverlayService.stopOverlay(this) },
                     onApplyPreset = viewModel::applyPreset,
                     onStepSphere = viewModel::stepSphere,
+                    onSetSphere = viewModel::setSphere,
                     onStepAdd = viewModel::stepReadingAdd,
                     onStepCylinder = viewModel::stepCylinder,
                     onSetAxis = viewModel::setAxisDegrees,
                     onSetDistance = viewModel::setReadingDistance,
                     onSetAutoCalibrate = viewModel::setAutoCalibrate,
-                    onSelectLensMode = { mode ->
-                        viewModel.setLensMode(mode)
-                        if (mode == LensMode.MAGNIFIER_LOUPE &&
-                            runtimeState.isServiceRunning &&
-                            !runtimeState.isLiveCaptureActive
-                        ) {
-                            requestMediaProjection(minimizeOnSuccess = false)
-                        }
-                    },
-                    onSetMagnification = viewModel::setMagnification,
-                    onSetEdgeSharpening = viewModel::setEdgeSharpening,
-                    onSetContrastBoost = viewModel::setContrastBoost,
-                    onSelectColorPreset = viewModel::setColorPreset,
+                    onSelectProfile = viewModel::setFilterProfile,
                     onSetTintIntensity = viewModel::setTintIntensity,
+                    onSetClarityContrast = viewModel::setClarityContrast,
                     onSetGlareDimming = viewModel::setGlareDimming,
-                    onSetApertureHeight = viewModel::setApertureHeight,
-                    onSetApertureCenter = viewModel::setApertureVerticalCenter,
-                    onSetApertureSurround = viewModel::setApertureSurroundOpacity,
+                    onSetPeripheralVignette = viewModel::setPeripheralVignette,
+                    onSetAstigmatismGuide = viewModel::setAstigmatismAxisGuide,
+                    onSelectScrollMode = viewModel::setScrollRxMode,
+                    onSetScrollSensitivity = viewModel::setScrollSensitivity,
+                    onSetScrollDiopterSpan = viewModel::setScrollDiopterSpan,
+                    onSetDockSide = viewModel::setWidgetDockSide,
                     onSetWidgetOpacity = viewModel::setWidgetOpacity,
+                    onSetShowHud = viewModel::setShowDiopterHud,
                     onResetDefaults = viewModel::resetDefaults
                 )
             }
         }
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        handleIncomingIntent(intent)
-    }
-
     override fun onResume() {
         super.onResume()
-        hasOverlayPermission = Settings.canDrawOverlays(this)
+        refreshPermissions()
     }
 
-    private fun handleIncomingIntent(intent: Intent?) {
-        if (intent?.action == ACTION_REQUEST_LIVE_CAPTURE) {
-            if (Settings.canDrawOverlays(this)) {
-                requestMediaProjection(minimizeOnSuccess = true)
-            } else {
-                requestOverlayPermission()
-            }
-        }
+    private fun refreshPermissions() {
+        hasOverlayPermission = Settings.canDrawOverlays(this)
+        isAccessibilityScrollEnabled = checkAccessibilityServiceEnabled()
+    }
+
+    private fun checkAccessibilityServiceEnabled(): Boolean {
+        val expected = ComponentName(this, ClearLensScrollService::class.java).flattenToString()
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            ?: return false
+        return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
     }
 
     private fun requestOverlayPermission() {
@@ -148,6 +125,15 @@ class MainActivity : ComponentActivity() {
             Uri.parse("package:$packageName")
         )
         overlayPermissionLauncher.launch(intent)
+    }
+
+    private fun openAccessibilitySettings() {
+        Toast.makeText(
+            this,
+            "Enable \"ClearLens Scroll-Rx Sync\" to link app scrolling with your filter prescription.",
+            Toast.LENGTH_LONG
+        ).show()
+        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
     }
 
     private fun launchOverlayFlow() {
@@ -161,27 +147,11 @@ class MainActivity : ComponentActivity() {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             return
         }
-        proceedLaunchOverlay()
+        startFullScreenOverlay()
     }
 
-    private fun proceedLaunchOverlay() {
-        val currentMode = viewModel.settings.value.lensMode
-        if (currentMode.requiresScreenCapture && !viewModel.runtimeState.value.isLiveCaptureActive) {
-            requestMediaProjection(minimizeOnSuccess = true)
-        } else {
-            LensOverlayService.startOverlay(this)
-            // Send app to background so the user immediately sees the floating widget over their home/reading app
-            moveTaskToBack(true)
-        }
-    }
-
-    private fun requestMediaProjection(minimizeOnSuccess: Boolean) {
-        minimizeAfterCapture = minimizeOnSuccess
-        val projectionManager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        mediaProjectionLauncher.launch(projectionManager.createScreenCaptureIntent())
-    }
-
-    companion object {
-        const val ACTION_REQUEST_LIVE_CAPTURE = "com.clearlens.app.ACTION_REQUEST_LIVE_CAPTURE"
+    private fun startFullScreenOverlay() {
+        LensOverlayService.startOverlay(this)
+        moveTaskToBack(true)
     }
 }
