@@ -11,8 +11,8 @@ import android.widget.TextView
 import kotlin.math.roundToInt
 
 /**
- * Compact, touch-through top HUD pill that fades in briefly whenever scrolling or the
- * edge capsule shifts the active full-screen optical prescription.
+ * Compact, touch-through top HUD pill styled in Optical Sky Blue & White (with Dark Mode sync)
+ * that fades in briefly whenever scrolling or the edge capsule updates your prescription.
  */
 class DiopterHudView(context: Context) : FrameLayout(context) {
 
@@ -24,19 +24,33 @@ class DiopterHudView(context: Context) : FrameLayout(context) {
         alpha = 0f
 
         labelView = TextView(context).apply {
-            setTextColor(Color.rgb(246, 243, 236)) // Warm Ivory ink
-            textSize = 13f
+            textSize = 12.5f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setPadding(dp(16), dp(8), dp(16), dp(8))
-            background = GradientDrawable().apply {
+        }
+        applyTheme(isDark = false)
+        addView(labelView, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+    }
+
+    fun applyTheme(isDark: Boolean) {
+        if (isDark) {
+            labelView.setTextColor(Color.rgb(248, 250, 252))
+            labelView.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 999f * density
-                setColor(Color.argb(232, 15, 110, 92)) // Deep Optical Emerald
-                setStroke((1.5f * density).roundToInt(), Color.rgb(245, 185, 66)) // Amber Gold rim
+                setColor(Color.argb(238, 15, 32, 54))
+                setStroke((1.5f * density).roundToInt(), Color.rgb(56, 189, 248))
+            }
+        } else {
+            labelView.setTextColor(Color.WHITE)
+            labelView.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 999f * density
+                setColor(Color.argb(242, 2, 132, 199)) // Deep Cerulean Sky
+                setStroke((1.5f * density).roundToInt(), Color.rgb(186, 230, 253))
             }
         }
-        addView(labelView, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
     }
 
     fun showMessage(message: String) {

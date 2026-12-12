@@ -15,14 +15,13 @@ import com.clearlens.app.model.LensSettings
 import kotlin.math.abs
 
 /**
- * Redesigned ClearLens v2.0 translucent vertical Edge Optical Capsule (`42dp x 118dp`).
- *
- * Visual style: Frosted Warm Ivory & Deep Optical Emerald pill with Amber Gold scroll chevrons.
+ * Translucent vertical Edge Optical Capsule (`42dp x 118dp`) styled in crisp
+ * Light Blue & Pure White (or Deep Sapphire & Luminous Sky Blue in Dark Mode).
  *
  * Interactions:
  * - **Tap**: Opens/closes the bottom-anchored [FloatingMenuView] control drawer.
- * - **Vertical Slide / Scroll on the capsule**: Directly dials the full-screen filter prescription
- *   up (+0.25D) or down (−0.25D) in real time with subtle tactile feedback.
+ * - **Vertical Slide / Scroll**: Smoothly adjusts prescription diopters (`±0.25D`), updating
+ *   real system font size, GPU optical zoom, and clarity filter in real time.
  * - **Long-Press + Drag**: Repositions the capsule anywhere along the left or right screen edge.
  */
 @SuppressLint("ViewConstructor")
@@ -40,6 +39,7 @@ class FloatingWidgetView(
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var settings: LensSettings = LensSettings()
+    private var isDarkTheme: Boolean = false
     private var isDrawerOpen: Boolean = false
     private var isDialing: Boolean = false
     private var isRepositioning: Boolean = false
@@ -48,7 +48,7 @@ class FloatingWidgetView(
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.8f * density
+        strokeWidth = 1.9f * density
     }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val chevronPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -63,12 +63,10 @@ class FloatingWidgetView(
     }
     private val unitTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        textSize = 9f * density
+        textSize = 8.5f * density
         isFakeBoldText = true
     }
-    private val railPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-    }
+    private val railPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 
     private var downRawX = 0f
     private var downRawY = 0f
@@ -84,9 +82,10 @@ class FloatingWidgetView(
         }
     }
 
-    fun updateState(newSettings: LensSettings, drawerOpen: Boolean) {
+    fun updateState(newSettings: LensSettings, drawerOpen: Boolean, darkTheme: Boolean) {
         settings = newSettings
         isDrawerOpen = drawerOpen
+        isDarkTheme = darkTheme
         alpha = when {
             drawerOpen || isDialing || isRepositioning -> 0.96f
             else -> newSettings.widgetOpacity.coerceIn(0.22f, 0.95f)
@@ -129,7 +128,6 @@ class FloatingWidgetView(
                 if (isRepositioning) {
                     onRepositionMove(dx.toInt(), dy.toInt())
                 } else if (movedBeyondTap) {
-                    // Vertical scroll right on the capsule smoothly changes the prescription!
                     if (!isDialing) {
                         isDialing = true
                         alpha = 0.96f
@@ -169,19 +167,23 @@ class FloatingWidgetView(
         val h = height.toFloat()
         val pad = 2.2f * density
         val radius = 20f * density
-
         capsuleRect.set(pad, pad, w - pad, h - pad)
 
         val active = settings.isFilterEnabled
+        val skyPrimary = if (isDarkTheme) Color.rgb(56, 189, 248) else Color.rgb(14, 165, 233)
+        val skyDeep = if (isDarkTheme) Color.rgb(125, 211, 252) else Color.rgb(2, 132, 199)
+
         bgPaint.color = when {
-            isRepositioning -> Color.argb(245, 217, 119, 6) // Warm Gold when moving
-            active -> Color.argb(238, 246, 243, 236) // Warm Linen Ivory
-            else -> Color.argb(215, 224, 220, 212) // Muted Stone when paused
+            isRepositioning -> Color.argb(245, 14, 165, 233)
+            isDarkTheme && active -> Color.argb(238, 15, 32, 54)
+            isDarkTheme -> Color.argb(220, 22, 34, 52)
+            active -> Color.argb(242, 255, 255, 255)
+            else -> Color.argb(225, 236, 242, 248)
         }
         borderPaint.color = when {
-            isDrawerOpen || isDialing -> Color.rgb(217, 119, 6) // Amber Gold active ring
-            active -> Color.rgb(15, 110, 92) // Deep Optical Emerald
-            else -> Color.rgb(120, 128, 124)
+            isDrawerOpen || isDialing -> skyDeep
+            active -> skyPrimary
+            else -> Color.rgb(148, 163, 184)
         }
 
         canvas.drawRoundRect(capsuleRect, radius, radius, bgPaint)
@@ -189,32 +191,34 @@ class FloatingWidgetView(
 
         val cx = w / 2f
 
-        // Top +D scroll chevron
-        chevronPaint.color = if (active) Color.rgb(217, 119, 6) else Color.rgb(120, 128, 124)
+        chevronPaint.color = if (isRepositioning) Color.WHITE else if (active) skyPrimary else Color.rgb(148, 163, 184)
         canvas.drawText("▲", cx, 19f * density, chevronPaint)
 
-        // Emerald optical dot + micro dial ticks
-        dotPaint.color = if (active) Color.rgb(15, 110, 92) else Color.rgb(130, 138, 134)
+        dotPaint.color = if (isRepositioning) Color.WHITE else if (active) skyDeep else Color.rgb(148, 163, 184)
         canvas.drawCircle(cx, 31f * density, 3.6f * density, dotPaint)
 
-        // Subtle miniature optical prescription level bar
         val barW = 16f * density
         val barH = 3f * density
-        railPaint.color = Color.argb(55, 15, 110, 92)
+        railPaint.color = if (isDarkTheme) Color.argb(75, 56, 189, 248) else Color.argb(55, 14, 165, 233)
         canvas.drawRoundRect(cx - barW / 2f, 41f * density, cx + barW / 2f, 41f * density + barH, barH, barH, railPaint)
 
-        // Active diopter value
-        powerTextPaint.color = if (isRepositioning) Color.WHITE else Color.rgb(23, 31, 30)
+        powerTextPaint.color = when {
+            isRepositioning -> Color.WHITE
+            isDarkTheme -> Color.rgb(248, 250, 252)
+            else -> Color.rgb(15, 23, 42)
+        }
         val label = if (active) settings.prescription.formattedShortBadge() else "OFF"
         canvas.drawText(label, cx, 66f * density, powerTextPaint)
 
-        unitTextPaint.color = if (isRepositioning) Color.rgb(255, 243, 214) else Color.rgb(15, 110, 92)
+        unitTextPaint.color = when {
+            isRepositioning -> Color.rgb(224, 242, 254)
+            active -> skyDeep
+            else -> Color.rgb(100, 116, 139)
+        }
         canvas.drawText(if (active) "DIOPTER" else "PAUSED", cx, 78f * density, unitTextPaint)
 
-        // Lower micro tick
         canvas.drawRoundRect(cx - barW / 2f, 88f * density, cx + barW / 2f, 88f * density + barH, barH, barH, railPaint)
 
-        // Bottom −D scroll chevron
         canvas.drawText("▼", cx, h - 10f * density, chevronPaint)
     }
 }

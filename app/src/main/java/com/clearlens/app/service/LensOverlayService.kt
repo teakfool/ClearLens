@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
@@ -22,8 +23,9 @@ import com.clearlens.app.R
 import com.clearlens.app.data.LensSettingsRepository
 import com.clearlens.app.engine.PrescriptionCalculator
 import com.clearlens.app.engine.ScrollPrescriptionEngine
+import com.clearlens.app.engine.SystemFontScaleManager
+import com.clearlens.app.model.AppThemeMode
 import com.clearlens.app.model.LensSettings
-import com.clearlens.app.model.OpticalFilterProfile
 import com.clearlens.app.model.OverlayRuntimeState
 import com.clearlens.app.model.ScrollRxMode
 import com.clearlens.app.model.WidgetDockSide
@@ -37,14 +39,15 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Foreground overlay service powering ClearLens v2.0 across all Android apps.
+ * Foreground overlay service powering ClearLens v3.0 across all Android apps.
  *
- * Manages:
- * 1. [FilterOverlayView]: 100% full-screen, edge-to-edge, touch-through optical prescription filter.
- * 2. [FloatingWidgetView]: Translucent vertical Edge Optical Capsule (tap for drawer, vertical scroll to dial Rx).
- * 3. [FloatingMenuView]: Bottom-anchored Warm Ivory & Deep Emerald floating adjustment drawer.
- * 4. [DiopterHudView]: Compact top HUD banner displaying live diopter changes while scrolling.
- * 5. [ScrollTuneOverlayView]: Optional 1-tap full-screen scroll-to-tune calibration gesture sheet.
+ * Orchestrates:
+ * 1. Real system-wide font scaling (`SystemFontScaleManager`, safely restored on pause/stop).
+ * 2. Full-screen touch-through clarity filter (`FilterOverlayView`).
+ * 3. Translucent vertical Edge Optical Capsule (`FloatingWidgetView`, theme-synced).
+ * 4. Bottom-anchored Floating Control Drawer (`FloatingMenuView`, theme-synced).
+ * 5. Auto-fading Top Diopter HUD (`DiopterHudView`) & 1-tap `ScrollTuneOverlayView`.
+ * (Native full-screen GPU optical zoom runs in parallel via `ClearLensScrollService`.)
  */
 class LensOverlayService : Service() {
 
@@ -58,11 +61,19 @@ class LensOverlayService : Service() {
     private var floatingWidgetView: FloatingWidgetView? = null
     private var widgetParams: WindowManager.LayoutParams? = null
     private var floatingDrawerView: FloatingMenuView? = null
+    private var drawerDarkState: Boolean? = null
     private var scrollTuneView: ScrollTuneOverlayView? = null
 
     private var isDrawerOpen = false
     private var overlaysAttached = false
     private var lastShownHudTimestamp = 0L
+
+    private var pendingFontScaleTarget: Float? = null
+    private val applyFontScaleRunnable = Runnable {
+        val target = pendingFontScaleTarget ?: return@Runnable
+        val applied = SystemFontScaleManager.applyFontScale(this, target)
+        LensSettingsRepository.updateRuntimeState { it.copy(appliedSystemFontScale = applied) }
+    }
 
     private val hideHudRunnable = Runnable { hudView?.hideSmoothly() }
 
@@ -105,6 +116,9 @@ class LensOverlayService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         mainHandler.removeCallbacks(hideHudRunnable)
+        mainHandler.removeCallbacks(applyFontScaleRunnable)
+        // Always restore the user's original system font size when ClearLens stops
+        val restored = SystemFontScaleManager.restoreOriginalFontScale(this)
         removeAllOverlays()
         serviceScope.cancel()
         LensSettingsRepository.updateRuntimeState {
@@ -112,8 +126,20 @@ class LensOverlayService : Service() {
                 isServiceRunning = false,
                 isDrawerExpanded = false,
                 isScrollTuneModeActive = false,
+                appliedSystemFontScale = restored,
                 dynamicScrollBoost = 0f
             )
+        }
+    }
+
+    private fun resolveIsDark(mode: AppThemeMode): Boolean {
+        return when (mode) {
+            AppThemeMode.DARK -> true
+            AppThemeMode.LIGHT -> false
+            AppThemeMode.SYSTEM -> {
+                val nightFlags = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+                nightFlags == Configuration.UI_MODE_NIGHT_YES
+            }
         }
     }
 
@@ -183,7 +209,7 @@ class LensOverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = (46 * density).roundToInt()
+            y = (44 * density).roundToInt()
         }
         runCatching {
             windowManager.addView(hud, params)
@@ -262,8 +288,13 @@ class LensOverlayService : Service() {
         if (floatingDrawerView != null) return
         exitScrollTuneMode()
 
+        val settings = LensSettingsRepository.settings.value
+        val dark = resolveIsDark(settings.themeMode)
+        drawerDarkState = dark
+
         val drawer = FloatingMenuView(
             context = this,
+            isDarkTheme = dark,
             callbacks = object : FloatingMenuView.Callbacks {
                 override fun onToggleEnabled(enabled: Boolean) {
                     LensSettingsRepository.updateSettings { it.copy(isFilterEnabled = enabled) }
@@ -272,11 +303,25 @@ class LensOverlayService : Service() {
                 override fun onStepSphere(delta: Float) {
                     LensSettingsRepository.updateSettings { PrescriptionCalculator.stepSphere(it, delta) }
                     val updated = LensSettingsRepository.settings.value
-                    LensSettingsRepository.postHudBanner("${updated.prescription.formattedDiopterBadge()} • ${updated.filterProfile.displayName}")
+                    LensSettingsRepository.postHudBanner(
+                        "${updated.prescription.formattedDiopterBadge()} • Font ${"%.2f".format(updated.systemFontScale)}x • Zoom ${"%.2f".format(updated.hardwareOpticalZoomScale)}x"
+                    )
                 }
 
                 override fun onSetSphere(diopters: Float) {
                     LensSettingsRepository.updateSettings { PrescriptionCalculator.setSphere(it, diopters) }
+                }
+
+                override fun onToggleSystemFont(enabled: Boolean) {
+                    LensSettingsRepository.updateSettings { it.copy(systemFontScaleEnabled = enabled) }
+                }
+
+                override fun onToggleGpuZoom(enabled: Boolean) {
+                    LensSettingsRepository.updateSettings { it.copy(hardwareOpticalZoomEnabled = enabled) }
+                }
+
+                override fun onToggleColorFilter(enabled: Boolean) {
+                    LensSettingsRepository.updateSettings { it.copy(colorFilterEnabled = enabled) }
                 }
 
                 override fun onSelectScrollMode(mode: ScrollRxMode) {
@@ -284,24 +329,16 @@ class LensOverlayService : Service() {
                     LensSettingsRepository.postHudBanner("Scroll Mode: ${mode.displayName}")
                 }
 
-                override fun onSelectProfile(profile: OpticalFilterProfile) {
+                override fun onFontScaleChanged(scale: Float) {
                     LensSettingsRepository.updateSettings {
-                        it.copy(
-                            filterProfile = profile,
-                            tintIntensity = profile.defaultTintIntensity,
-                            isFilterEnabled = true,
-                            activePresetId = null
-                        )
+                        it.copy(systemFontScale = scale.coerceIn(1.00f, 2.00f), systemFontScaleEnabled = true, activePresetId = null)
                     }
-                    LensSettingsRepository.postHudBanner("Filter: ${profile.displayName}")
                 }
 
-                override fun onTintChanged(value: Float) {
-                    LensSettingsRepository.updateSettings { it.copy(tintIntensity = value, activePresetId = null) }
-                }
-
-                override fun onVignetteChanged(value: Float) {
-                    LensSettingsRepository.updateSettings { it.copy(peripheralVignette = value, activePresetId = null) }
+                override fun onGpuZoomChanged(scale: Float) {
+                    LensSettingsRepository.updateSettings {
+                        it.copy(hardwareOpticalZoomScale = scale.coerceIn(1.00f, 3.00f), hardwareOpticalZoomEnabled = true, activePresetId = null)
+                    }
                 }
 
                 override fun onEnterScrollTuneMode() {
@@ -326,7 +363,7 @@ class LensOverlayService : Service() {
                 }
             }
         )
-        drawer.bind(LensSettingsRepository.settings.value)
+        drawer.bind(settings)
 
         val density = resources.displayMetrics.density
         val params = WindowManager.LayoutParams(
@@ -346,7 +383,7 @@ class LensOverlayService : Service() {
             windowManager.addView(drawer, params)
             floatingDrawerView = drawer
             isDrawerOpen = true
-            floatingWidgetView?.updateState(LensSettingsRepository.settings.value, drawerOpen = true)
+            floatingWidgetView?.updateState(settings, drawerOpen = true, darkTheme = dark)
             LensSettingsRepository.updateRuntimeState { it.copy(isDrawerExpanded = true) }
         }
     }
@@ -354,14 +391,17 @@ class LensOverlayService : Service() {
     private fun dismissFloatingDrawer() {
         floatingDrawerView?.let { runCatching { windowManager.removeViewImmediate(it) } }
         floatingDrawerView = null
+        drawerDarkState = null
         isDrawerOpen = false
-        floatingWidgetView?.updateState(LensSettingsRepository.settings.value, drawerOpen = false)
+        val settings = LensSettingsRepository.settings.value
+        floatingWidgetView?.updateState(settings, drawerOpen = false, darkTheme = resolveIsDark(settings.themeMode))
         LensSettingsRepository.updateRuntimeState { it.copy(isDrawerExpanded = false) }
     }
 
     private fun enterScrollTuneMode() {
         if (scrollTuneView != null) return
         val density = resources.displayMetrics.density
+        val settings = LensSettingsRepository.settings.value
         directDialEngine.resetAccumulator()
 
         val tuneView = ScrollTuneOverlayView(
@@ -379,7 +419,8 @@ class LensOverlayService : Service() {
             },
             onLockAndClose = { exitScrollTuneMode() }
         )
-        tuneView.bind(LensSettingsRepository.settings.value)
+        tuneView.applyTheme(resolveIsDark(settings.themeMode))
+        tuneView.bind(settings)
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -403,11 +444,44 @@ class LensOverlayService : Service() {
         LensSettingsRepository.updateRuntimeState { it.copy(isScrollTuneModeActive = false) }
     }
 
+    private fun syncSystemFontScale(settings: LensSettings) {
+        val shouldApply = settings.isFilterEnabled && settings.systemFontScaleEnabled && settings.systemFontScale > 1.02f
+        if (!shouldApply) {
+            mainHandler.removeCallbacks(applyFontScaleRunnable)
+            pendingFontScaleTarget = null
+            val restored = SystemFontScaleManager.restoreOriginalFontScale(this)
+            if (LensSettingsRepository.runtimeState.value.appliedSystemFontScale != restored) {
+                LensSettingsRepository.updateRuntimeState { it.copy(appliedSystemFontScale = restored) }
+            }
+            return
+        }
+
+        if (!SystemFontScaleManager.canModifySystemFont(this)) return
+
+        // Debounce system font write by 380ms so continuous dragging/scrolling stays smooth in Chrome
+        pendingFontScaleTarget = settings.systemFontScale
+        mainHandler.removeCallbacks(applyFontScaleRunnable)
+        mainHandler.postDelayed(applyFontScaleRunnable, 380L)
+    }
+
     private fun applyStateToOverlays(settings: LensSettings, runtime: OverlayRuntimeState) {
+        val dark = resolveIsDark(settings.themeMode)
+
         filterView?.updateState(settings, runtime.dynamicScrollBoost)
-        floatingWidgetView?.updateState(settings, isDrawerOpen)
-        floatingDrawerView?.bind(settings)
-        scrollTuneView?.bind(settings)
+        hudView?.applyTheme(dark)
+        floatingWidgetView?.updateState(settings, isDrawerOpen, dark)
+        scrollTuneView?.apply {
+            applyTheme(dark)
+            bind(settings)
+        }
+
+        // Rebuild drawer cleanly if Light/Dark mode changed while drawer was open
+        if (isDrawerOpen && drawerDarkState != dark) {
+            dismissFloatingDrawer()
+            showFloatingDrawer()
+        } else {
+            floatingDrawerView?.bind(settings)
+        }
 
         // Synchronize dock side if changed from MainActivity
         widgetParams?.let { p ->
@@ -426,7 +500,10 @@ class LensOverlayService : Service() {
             }
         }
 
-        // Flash compact HUD banner on new prescription shift
+        // Apply real cross-app system font scaling (with automatic restore when disabled/paused)
+        syncSystemFontScale(settings)
+
+        // Flash top HUD banner on prescription shift
         if (settings.showDiopterHud &&
             runtime.lastHudTimestampMs > lastShownHudTimestamp &&
             runtime.lastHudMessage.isNotBlank()
@@ -487,9 +564,9 @@ class LensOverlayService : Service() {
         )
 
         val summary = if (settings.isFilterEnabled) {
-            "${settings.prescription.formattedDiopterBadge()} • ${settings.filterProfile.displayName} • ${settings.scrollRxMode.shortName}"
+            "${settings.prescription.formattedDiopterBadge()} • Font ${"%.2f".format(settings.systemFontScale)}x • Zoom ${"%.1f".format(settings.hardwareOpticalZoomScale)}x"
         } else {
-            "Filter paused — tap Toggle to resume"
+            "Paused — original font & zoom restored"
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
@@ -506,8 +583,8 @@ class LensOverlayService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "clearlens_overlay_v2_channel"
-        private const val NOTIFICATION_ID = 4208
+        private const val CHANNEL_ID = "clearlens_overlay_v3_channel"
+        private const val NOTIFICATION_ID = 4308
 
         const val ACTION_START = "com.clearlens.app.ACTION_START"
         const val ACTION_TOGGLE_ENABLED = "com.clearlens.app.ACTION_TOGGLE_ENABLED"

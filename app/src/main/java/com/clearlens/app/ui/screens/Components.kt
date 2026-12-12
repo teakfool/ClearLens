@@ -40,24 +40,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.clearlens.app.engine.PrescriptionCalculator
 import com.clearlens.app.model.LensSettings
-import com.clearlens.app.ui.theme.AmberGold
-import com.clearlens.app.ui.theme.AmberSoft
-import com.clearlens.app.ui.theme.EmeraldDeep
-import com.clearlens.app.ui.theme.EmeraldPrimary
-import com.clearlens.app.ui.theme.EmeraldSoft
-import com.clearlens.app.ui.theme.EspressoStage
-import com.clearlens.app.ui.theme.InkPrimary
-import com.clearlens.app.ui.theme.InkSecondary
-import com.clearlens.app.ui.theme.IvoryCard
-import com.clearlens.app.ui.theme.SandBorder
-import com.clearlens.app.ui.theme.SandSurface
-import com.clearlens.app.ui.theme.StageBorder
-import com.clearlens.app.ui.theme.StageGold
-import com.clearlens.app.ui.theme.StageMint
+import com.clearlens.app.ui.theme.LocalClearLensPalette
 
 @Composable
 fun StudioCard(
@@ -66,12 +54,13 @@ fun StudioCard(
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
+    val p = LocalClearLensPalette.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = IvoryCard),
-        border = BorderStroke(1.dp, SandBorder),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        colors = CardDefaults.cardColors(containerColor = p.card),
+        border = BorderStroke(1.dp, p.border),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (p.isDark) 0.dp else 1.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -83,14 +72,14 @@ fun StudioCard(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
-                        color = InkPrimary
+                        color = p.inkPrimary
                     )
                     if (!subtitle.isNullOrBlank()) {
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = subtitle,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = InkSecondary
+                            color = p.inkSecondary
                         )
                     }
                 }
@@ -106,7 +95,8 @@ fun StudioCard(
 }
 
 /**
- * Dark Espresso Optical Stage card displaying a live full-screen filter simulation
+ * Midnight Sapphire Optical Stage card displaying a live browser-text preview showing real
+ * font enlargement (`systemFontScale`) + GPU optical zoom (`hardwareOpticalZoomScale`) + clarity veil,
  * coupled directly to an interactive horizontal Diopter Precision Dial.
  */
 @Composable
@@ -117,14 +107,28 @@ fun OpticalStageHeroCard(
     onStepSphere: (Float) -> Unit,
     onSetSphere: (Float) -> Unit
 ) {
+    val p = LocalClearLensPalette.current
     val renderState = PrescriptionCalculator.computeRenderState(settings)
     val active = previewEnabled && settings.isFilterEnabled
+
+    // Visual preview scale reflecting active cross-app font scale & optical zoom
+    val visualScale = if (active) {
+        val fontFactor = if (settings.systemFontScaleEnabled) settings.systemFontScale else 1.0f
+        val zoomFactor = if (settings.hardwareOpticalZoomEnabled) {
+            1.0f + (settings.hardwareOpticalZoomScale - 1.0f) * 0.45f
+        } else {
+            1.0f
+        }
+        (fontFactor * zoomFactor).coerceIn(1.0f, 1.95f)
+    } else {
+        1.0f
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = EspressoStage),
-        border = BorderStroke(1.2.dp, StageBorder),
+        colors = CardDefaults.cardColors(containerColor = p.stageBg),
+        border = BorderStroke(1.2.dp, p.stageBorder),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -135,24 +139,24 @@ fun OpticalStageHeroCard(
             ) {
                 Column {
                     Text(
-                        text = "FULL-SCREEN OPTICAL FILTER",
-                        fontSize = 10.5.sp,
+                        text = "LIVE BROWSER & APP ENGINE",
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = StageGold,
+                        color = p.stageAccent,
                         letterSpacing = 0.8.sp
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "${settings.prescription.formattedDiopterBadge()}  •  ${settings.filterProfile.displayName}",
-                        fontSize = 19.sp,
+                        text = "${settings.prescription.formattedDiopterBadge()}  •  Font ${"%.2f".format(settings.systemFontScale)}x  •  Zoom ${"%.1f".format(settings.hardwareOpticalZoomScale)}x",
+                        fontSize = 16.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFFF6F3EC)
+                        color = Color.White
                     )
                 }
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = if (previewEnabled) StageMint.copy(alpha = 0.18f) else Color(0xFF263130),
-                    border = BorderStroke(1.dp, if (previewEnabled) StageMint else StageBorder),
+                    color = if (previewEnabled) p.stageAccent.copy(alpha = 0.18f) else Color(0xFF152A45),
+                    border = BorderStroke(1.dp, if (previewEnabled) p.stageAccent else p.stageBorder),
                     modifier = Modifier.clickable(onClick = onTogglePreview)
                 ) {
                     Row(
@@ -162,15 +166,15 @@ fun OpticalStageHeroCard(
                         Icon(
                             imageVector = if (previewEnabled) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
                             contentDescription = "Toggle preview",
-                            tint = if (previewEnabled) StageMint else Color(0xFFA7B5B0),
+                            tint = if (previewEnabled) p.stageAccent else Color(0xFF94A3B8),
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = if (previewEnabled) "Filter ON" else "Original",
+                            text = if (previewEnabled) "ON" else "OFF",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (previewEnabled) StageMint else Color(0xFFA7B5B0)
+                            color = if (previewEnabled) p.stageAccent else Color(0xFF94A3B8)
                         )
                     }
                 }
@@ -178,12 +182,12 @@ fun OpticalStageHeroCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Simulated full-screen phone reading surface showing real-time optical filter stack
+            // Simulated browser card reacting live to font scale + optical zoom + optional clarity filter
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFFFAF9F6))
+                    .background(Color(0xFFFFFFFF))
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(
@@ -191,59 +195,53 @@ fun OpticalStageHeroCard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "LIVE SCREEN SIMULATION",
+                            text = "CHROME / BROWSER PREVIEW",
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF5A6662),
+                            color = Color(0xFF64748B),
                             letterSpacing = 0.7.sp
                         )
                         Text(
-                            text = settings.scrollRxMode.shortName.uppercase(),
+                            text = if (active) "${"%.2f".format(visualScale)}x EFFECTIVE" else "1.00x ORIGINAL",
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = EmeraldPrimary
+                            color = Color(0xFF0284C7)
                         )
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Scroll normally through articles, eBooks, or messages while ClearLens adapts the full-screen optical filter to match your comfort.",
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = if (active && settings.clarityContrast > 0.40f) FontWeight.SemiBold else FontWeight.Normal,
-                        color = Color(0xFF131A19)
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Tint ${(settings.tintIntensity * 100).toInt()}% • Vignette ${(settings.peripheralVignette * 100).toInt()}% • Axis ${settings.prescription.axisDegrees}°",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color(0xFF4B5753)
+                        text = "Actual browser text scales across Chrome, Gmail, and Messages using Android System Font Scaling & GPU Magnification.",
+                        fontSize = (11.5f * visualScale).sp,
+                        lineHeight = (16.5f * visualScale).sp,
+                        fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+                        color = Color(0xFF0F172A),
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                if (active) {
-                    // Full-screen diopter-coupled tint
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(
-                                Color(
-                                    red = renderState.tintRed / 255f,
-                                    green = renderState.tintGreen / 255f,
-                                    blue = renderState.tintBlue / 255f,
-                                    alpha = renderState.tintAlpha
+                if (active && settings.colorFilterEnabled) {
+                    if (renderState.tintAlpha > 0.01f) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Color(
+                                        red = renderState.tintRed / 255f,
+                                        green = renderState.tintGreen / 255f,
+                                        blue = renderState.tintBlue / 255f,
+                                        alpha = renderState.tintAlpha
+                                    )
                                 )
-                            )
-                    )
-                    // Full-screen anti-glare attenuation
+                        )
+                    }
                     if (renderState.glareAlpha > 0.01f) {
                         Box(
                             modifier = Modifier
                                 .matchParentSize()
-                                .background(Color(0xFF0A100F).copy(alpha = renderState.glareAlpha * 0.75f))
+                                .background(Color(0xFF081220).copy(alpha = renderState.glareAlpha * 0.7f))
                         )
                     }
-                    // Radial peripheral glare-reduction vignette
                     if (renderState.vignetteAlpha > 0.02f) {
                         Box(
                             modifier = Modifier
@@ -252,8 +250,8 @@ fun OpticalStageHeroCard(
                                     Brush.radialGradient(
                                         colorStops = arrayOf(
                                             0.0f to Color.Transparent,
-                                            0.62f to Color(0xFF0A1412).copy(alpha = renderState.vignetteAlpha * 0.18f),
-                                            1.0f to Color(0xFF0A1412).copy(alpha = renderState.vignetteAlpha * 0.65f)
+                                            0.68f to Color(0xFF081322).copy(alpha = renderState.vignetteAlpha * 0.14f),
+                                            1.0f to Color(0xFF081322).copy(alpha = renderState.vignetteAlpha * 0.55f)
                                         )
                                     )
                                 )
@@ -272,14 +270,14 @@ fun OpticalStageHeroCard(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = Color(0xFF24302E),
-                    border = BorderStroke(1.dp, StageBorder),
+                    color = Color(0xFF142B47),
+                    border = BorderStroke(1.dp, p.stageBorder),
                     modifier = Modifier
                         .size(38.dp)
                         .clickable { onStepSphere(-0.25f) }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Remove, contentDescription = "Decrease 0.25D", tint = Color(0xFFF6F3EC))
+                        Icon(Icons.Rounded.Remove, contentDescription = "Decrease 0.25D", tint = Color.White)
                     }
                 }
 
@@ -288,37 +286,37 @@ fun OpticalStageHeroCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("-6.0D", fontSize = 10.sp, color = Color(0xFF93A39E), fontWeight = FontWeight.SemiBold)
+                        Text("-6.0D", fontSize = 10.sp, color = Color(0xFF94A3B8), fontWeight = FontWeight.SemiBold)
                         Text(
                             text = "DIAL PRESCRIPTION (${settings.prescription.formattedDiopterBadge()})",
                             fontSize = 10.sp,
-                            color = StageGold,
+                            color = p.stageAccent,
                             fontWeight = FontWeight.ExtraBold
                         )
-                        Text("+4.5D", fontSize = 10.sp, color = Color(0xFF93A39E), fontWeight = FontWeight.SemiBold)
+                        Text("+4.5D", fontSize = 10.sp, color = Color(0xFF94A3B8), fontWeight = FontWeight.SemiBold)
                     }
                     Slider(
                         value = settings.prescription.sphereDiopters,
                         onValueChange = onSetSphere,
                         valueRange = -6.00f..4.50f,
                         colors = SliderDefaults.colors(
-                            thumbColor = StageGold,
-                            activeTrackColor = StageMint,
-                            inactiveTrackColor = Color(0xFF2E3C39)
+                            thumbColor = Color.White,
+                            activeTrackColor = p.stageAccent,
+                            inactiveTrackColor = Color(0xFF1E3A5F)
                         )
                     )
                 }
 
                 Surface(
                     shape = CircleShape,
-                    color = Color(0xFF24302E),
-                    border = BorderStroke(1.dp, StageBorder),
+                    color = Color(0xFF142B47),
+                    border = BorderStroke(1.dp, p.stageBorder),
                     modifier = Modifier
                         .size(38.dp)
                         .clickable { onStepSphere(+0.25f) }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Add, contentDescription = "Increase 0.25D", tint = Color(0xFFF6F3EC))
+                        Icon(Icons.Rounded.Add, contentDescription = "Increase 0.25D", tint = Color.White)
                     }
                 }
             }
@@ -335,11 +333,12 @@ fun OptometryStepperCard(
     onIncrement: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val p = LocalClearLensPalette.current
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(SandSurface)
-            .border(1.dp, SandBorder, RoundedCornerShape(16.dp))
+            .background(p.surfaceSoft)
+            .border(1.dp, p.border, RoundedCornerShape(16.dp))
             .padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -347,7 +346,7 @@ fun OptometryStepperCard(
             text = label,
             fontSize = 10.5.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = InkSecondary,
+            color = p.inkSecondary,
             letterSpacing = 0.5.sp
         )
         Spacer(modifier = Modifier.height(6.dp))
@@ -361,33 +360,33 @@ fun OptometryStepperCard(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(IvoryCard)
-                    .border(1.dp, SandBorder, CircleShape)
+                    .background(p.card)
+                    .border(1.dp, p.border, CircleShape)
             ) {
-                Icon(Icons.Rounded.Remove, contentDescription = "Decrease $label", tint = EmeraldPrimary)
+                Icon(Icons.Rounded.Remove, contentDescription = "Decrease $label", tint = p.skyDeep)
             }
             Text(
                 text = valueText,
                 fontSize = 19.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = EmeraldDeep
+                color = p.inkPrimary
             )
             IconButton(
                 onClick = onIncrement,
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(IvoryCard)
-                    .border(1.dp, SandBorder, CircleShape)
+                    .background(p.card)
+                    .border(1.dp, p.border, CircleShape)
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Increase $label", tint = EmeraldPrimary)
+                Icon(Icons.Rounded.Add, contentDescription = "Increase $label", tint = p.skyDeep)
             }
         }
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = caption,
             fontSize = 11.sp,
-            color = InkSecondary
+            color = p.inkSecondary
         )
     }
 }
@@ -399,8 +398,9 @@ fun StudioSliderRow(
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
-    accentColor: Color = EmeraldPrimary
+    accentColor: Color = LocalClearLensPalette.current.skyPrimary
 ) {
+    val p = LocalClearLensPalette.current
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -411,7 +411,7 @@ fun StudioSliderRow(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = InkPrimary
+                color = p.inkPrimary
             )
             Text(
                 text = valueText,
@@ -426,45 +426,46 @@ fun StudioSliderRow(
             colors = SliderDefaults.colors(
                 thumbColor = accentColor,
                 activeTrackColor = accentColor,
-                inactiveTrackColor = SandBorder
+                inactiveTrackColor = p.border
             )
         )
     }
 }
 
 @Composable
-fun OpticalInfoDialogV2(onDismiss: () -> Unit) {
+fun OpticalInfoDialogV3(onDismiss: () -> Unit) {
+    val p = LocalClearLensPalette.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = IvoryCard,
+        containerColor = p.card,
         icon = {
-            Icon(Icons.Rounded.Info, contentDescription = null, tint = EmeraldPrimary)
+            Icon(Icons.Rounded.Info, contentDescription = null, tint = p.skyPrimary)
         },
         title = {
-            Text("How ClearLens 2.0 Works", color = InkPrimary, fontWeight = FontWeight.ExtraBold)
+            Text("How ClearLens 3.0 Resizes Real Text", color = p.inkPrimary, fontWeight = FontWeight.ExtraBold)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "ClearLens 2.0 wraps your entire Android display in a touch-through optical prescription filter and lets you adapt your prescription as you scroll:",
-                    color = InkPrimary,
+                    text = "A colored overlay alone cannot change fonts in Chrome or other apps. ClearLens 3.0 combines two real Android system engines with an optional clarity layer:",
+                    color = p.inkPrimary,
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(
-                    text = "• Full-Screen Optical Filter: Covers 100% of the screen edge-to-edge with diopter-coupled spectral warmth/crispness, anti-glare attenuation, radial peripheral focus vignette, and astigmatism meridian balance.\n" +
-                        "• Scroll-Linked Prescription: Enable App-Scroll Sync so scrolling inside any app smoothly modulates your filter prescription in real time—or slide vertically on the translucent Edge Capsule or launch 1-tap Scroll-to-Tune anywhere on screen.\n" +
-                        "• Bottom-Anchored Floating Drawer: Tap the edge capsule over any app to fine-tune Rx without blocking what you're reading.",
-                    color = InkSecondary,
+                    text = "• System-Wide Font Scaling (WRITE_SETTINGS): Directly resizes real fonts (1.0x–2.0x) inside Chrome, Messages, Gmail, and all Android apps based on your reading diopter (+D), automatically restoring your original font size when stopped.\n" +
+                        "• Native GPU Full-Screen Optical Zoom (Accessibility MagnificationController): Smoothly zooms the entire display (1.0x–3.0x) at native 60–120 fps for websites, images, and fine print—plus links to Scroll-Rx.\n" +
+                        "• Optional Full-Screen Clarity Veil: Defaults to Crystal Clear (near-zero tint) so you only add warmth or glare dimming if you want it.",
+                    color = p.inkSecondary,
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = AmberSoft,
-                    border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.55f))
+                    color = p.warningBg,
+                    border = BorderStroke(1.dp, p.warningAccent.copy(alpha = 0.55f))
                 ) {
                     Text(
-                        text = "Optical Notice: Smartphone screens emit light from a fixed glass plane, so software overlays cannot physically refract light like prescription glass lenses. ClearLens is an accessibility & visual-comfort utility and is not a certified medical device.",
-                        color = Color(0xFF78350F),
+                        text = "Optical Physics Note: Physical eyeglasses bend light rays to shift focal distance. A flat smartphone glass screen emits light from a fixed plane, so software cannot optically refocus light rays without physical microlens hardware—instead, ClearLens maximizes real text legibility via system font scaling, GPU optical zoom, and glare control.",
+                        color = p.warningInk,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.padding(10.dp)
@@ -474,7 +475,7 @@ fun OpticalInfoDialogV2(onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Got it", color = EmeraldPrimary, fontWeight = FontWeight.ExtraBold)
+                Text("Got it", color = p.skyPrimary, fontWeight = FontWeight.ExtraBold)
             }
         }
     )

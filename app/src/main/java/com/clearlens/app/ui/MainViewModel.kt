@@ -3,6 +3,7 @@ package com.clearlens.app.ui
 import androidx.lifecycle.ViewModel
 import com.clearlens.app.data.LensSettingsRepository
 import com.clearlens.app.engine.PrescriptionCalculator
+import com.clearlens.app.model.AppThemeMode
 import com.clearlens.app.model.LensSettings
 import com.clearlens.app.model.OpticalFilterProfile
 import com.clearlens.app.model.OverlayRuntimeState
@@ -16,6 +17,16 @@ class MainViewModel : ViewModel() {
 
     val settings: StateFlow<LensSettings> = LensSettingsRepository.settings
     val runtimeState: StateFlow<OverlayRuntimeState> = LensSettingsRepository.runtimeState
+
+    fun setThemeMode(mode: AppThemeMode) {
+        LensSettingsRepository.updateSettings { it.copy(themeMode = mode) }
+    }
+
+    fun toggleLightDarkQuick(isCurrentlyDark: Boolean) {
+        LensSettingsRepository.updateSettings {
+            it.copy(themeMode = if (isCurrentlyDark) AppThemeMode.LIGHT else AppThemeMode.DARK)
+        }
+    }
 
     fun applyPreset(preset: VisionPreset) {
         LensSettingsRepository.applyPreset(preset)
@@ -84,11 +95,38 @@ class MainViewModel : ViewModel() {
         }
     }
 
+    fun setSystemFontScaleEnabled(enabled: Boolean) {
+        LensSettingsRepository.updateSettings { it.copy(systemFontScaleEnabled = enabled) }
+    }
+
+    fun setSystemFontScale(scale: Float) {
+        val snapped = ((scale * 20f).roundToInt() / 20f).coerceIn(1.00f, 2.00f)
+        LensSettingsRepository.updateSettings {
+            it.copy(systemFontScale = snapped, systemFontScaleEnabled = true, activePresetId = null)
+        }
+    }
+
+    fun setHardwareOpticalZoomEnabled(enabled: Boolean) {
+        LensSettingsRepository.updateSettings { it.copy(hardwareOpticalZoomEnabled = enabled) }
+    }
+
+    fun setHardwareOpticalZoomScale(scale: Float) {
+        val snapped = ((scale * 20f).roundToInt() / 20f).coerceIn(1.00f, 3.00f)
+        LensSettingsRepository.updateSettings {
+            it.copy(hardwareOpticalZoomScale = snapped, hardwareOpticalZoomEnabled = true, activePresetId = null)
+        }
+    }
+
+    fun setColorFilterEnabled(enabled: Boolean) {
+        LensSettingsRepository.updateSettings { it.copy(colorFilterEnabled = enabled) }
+    }
+
     fun setFilterProfile(profile: OpticalFilterProfile) {
         LensSettingsRepository.updateSettings {
             it.copy(
                 filterProfile = profile,
                 tintIntensity = profile.defaultTintIntensity,
+                colorFilterEnabled = true,
                 isFilterEnabled = true,
                 activePresetId = null
             )
@@ -97,25 +135,19 @@ class MainViewModel : ViewModel() {
 
     fun setTintIntensity(value: Float) {
         LensSettingsRepository.updateSettings {
-            it.copy(tintIntensity = value.coerceIn(0f, 0.80f), activePresetId = null)
-        }
-    }
-
-    fun setClarityContrast(value: Float) {
-        LensSettingsRepository.updateSettings {
-            it.copy(clarityContrast = value.coerceIn(0f, 1f), activePresetId = null)
+            it.copy(tintIntensity = value.coerceIn(0f, 0.80f), colorFilterEnabled = true, activePresetId = null)
         }
     }
 
     fun setGlareDimming(value: Float) {
         LensSettingsRepository.updateSettings {
-            it.copy(glareDimming = value.coerceIn(0f, 0.70f), activePresetId = null)
+            it.copy(glareDimming = value.coerceIn(0f, 0.70f), colorFilterEnabled = true, activePresetId = null)
         }
     }
 
     fun setPeripheralVignette(value: Float) {
         LensSettingsRepository.updateSettings {
-            it.copy(peripheralVignette = value.coerceIn(0f, 0.80f), activePresetId = null)
+            it.copy(peripheralVignette = value.coerceIn(0f, 0.80f), colorFilterEnabled = true, activePresetId = null)
         }
     }
 

@@ -6,9 +6,11 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Calibrated optical parameters derived from an eyeglass prescription.
+ * Calibrated cross-app optical & font-scaling parameters derived from an eyeglass prescription.
  */
 data class CalibratedOpticalParams(
+    val systemFontScale: Float,
+    val hardwareOpticalZoomScale: Float,
     val clarityContrast: Float,
     val tintIntensity: Float,
     val glareDimming: Float,
@@ -36,7 +38,10 @@ data class FullScreenOpticalRenderState(
 
 /**
  * Maps clinical eyeglass prescription values (Sphere, Reading ADD, Cylinder, Axis,
- * and working reading distance) to continuous full-screen optical filter parameters.
+ * and phone holding distance) directly to:
+ * 1. Real Android system font scale (`1.00x` to `2.00x`) across browsers and all apps.
+ * 2. Native Android GPU full-screen magnification (`1.00x` to `3.00x`).
+ * 3. Optional subtle full-screen optical glare & clarity filter layers.
  */
 object PrescriptionCalculator {
 
@@ -46,19 +51,36 @@ object PrescriptionCalculator {
         val effectiveNear = rx.effectiveReadingPower
         val absPower = abs(effectiveNear)
         val absCyl = abs(rx.cylinderDiopters)
-        val distanceFactor = (REFERENCE_DISTANCE_CM / rx.readingDistanceCm.coerceIn(20, 50)).coerceIn(0.75f, 1.45f)
+        val distanceFactor = (REFERENCE_DISTANCE_CM / rx.readingDistanceCm.coerceIn(20, 50)).coerceIn(0.78f, 1.38f)
 
-        val clarity = (0.18f + absPower * 0.16f * distanceFactor + absCyl * 0.12f).coerceIn(0.10f, 0.95f)
-        val tint = if (effectiveNear >= 0f) {
-            (0.12f + effectiveNear * 0.085f * distanceFactor).coerceIn(0.08f, 0.62f)
+        // Real system-wide font scaling:
+        // +0.50D -> 1.15x, +1.25D -> 1.30x, +2.00D -> 1.45x, +3.00D -> 1.70x, +4.00D -> 1.95x
+        val rawFontScale = if (effectiveNear > 0f) {
+            1.0f + (effectiveNear * 0.23f * distanceFactor) + (absCyl * 0.05f)
         } else {
-            (0.10f + absPower * 0.05f).coerceIn(0.08f, 0.42f)
+            // Mild legibility boost for astigmatism / myopia without over-enlarging
+            1.0f + (absPower * 0.06f) + (absCyl * 0.06f)
         }
-        val glare = (0.08f + absPower * 0.048f + absCyl * 0.04f).coerceIn(0.06f, 0.45f)
-        val vignette = (0.14f + absPower * 0.075f + absCyl * 0.05f).coerceIn(0.10f, 0.65f)
+        val fontScale = quantize(rawFontScale.coerceIn(1.00f, 2.00f), 0.05f)
+
+        // Real hardware-accelerated full-screen GPU optical zoom:
+        // +1.00D -> 1.20x, +2.00D -> 1.40x, +3.00D -> 1.70x, +4.00D -> 2.15x
+        val rawZoom = if (effectiveNear > 0f) {
+            1.0f + (effectiveNear * 0.22f * distanceFactor) + (absCyl * 0.05f)
+        } else {
+            1.0f + (absPower * 0.08f) + (absCyl * 0.04f)
+        }
+        val opticalZoom = quantize(rawZoom.coerceIn(1.00f, 3.00f), 0.05f)
+
+        val clarity = (0.20f + absPower * 0.14f + absCyl * 0.10f).coerceIn(0.10f, 0.90f)
+        val tint = (0.04f + absPower * 0.025f).coerceIn(0.02f, 0.35f)
+        val glare = (0.04f + absPower * 0.028f + absCyl * 0.03f).coerceIn(0.03f, 0.32f)
+        val vignette = (0.08f + absPower * 0.038f + absCyl * 0.03f).coerceIn(0.05f, 0.42f)
         val dirWeight = (absCyl / 2.5f).coerceIn(0f, 1f)
 
         return CalibratedOpticalParams(
+            systemFontScale = fontScale,
+            hardwareOpticalZoomScale = opticalZoom,
             clarityContrast = quantize(clarity, 0.02f),
             tintIntensity = quantize(tint, 0.02f),
             glareDimming = quantize(glare, 0.02f),
@@ -71,8 +93,9 @@ object PrescriptionCalculator {
     fun applyCalibration(settings: LensSettings): LensSettings {
         val params = calibrate(settings.prescription)
         return settings.copy(
+            systemFontScale = params.systemFontScale,
+            hardwareOpticalZoomScale = params.hardwareOpticalZoomScale,
             clarityContrast = params.clarityContrast,
-            tintIntensity = params.tintIntensity,
             glareDimming = params.glareDimming,
             peripheralVignette = params.peripheralVignette
         )
@@ -106,64 +129,47 @@ object PrescriptionCalculator {
         return if (updated.autoCalibrateFromRx) applyCalibration(updated) else updated
     }
 
-    /**
-     * Computes full-screen optical rendering channels so every 0.25D prescription change
-     * produces a smooth, optically coherent change across the entire display.
-     */
     fun computeRenderState(
         settings: LensSettings,
         transientScrollBoost: Float = 0f
     ): FullScreenOpticalRenderState {
+        if (!settings.colorFilterEnabled) {
+            return FullScreenOpticalRenderState(
+                tintRed = 255,
+                tintGreen = 255,
+                tintBlue = 255,
+                tintAlpha = 0f,
+                glareAlpha = 0f,
+                vignetteAlpha = 0f,
+                vignetteInnerRadiusFraction = 0.80f,
+                astigmatismSweepAlpha = 0f,
+                axisDegrees = normalizeAxis(settings.prescription.axisDegrees),
+                diopterVisualRatio = ((settings.prescription.effectiveReadingPower + 6.0f) / 10.5f).coerceIn(0f, 1f)
+            )
+        }
+
         val power = settings.prescription.effectiveReadingPower
         val absPower = abs(power)
         val normalizedPower = (absPower / 4.5f).coerceIn(0f, 1f)
         val boost = transientScrollBoost.coerceIn(0f, 1f)
 
-        // Blend base profile color slightly warmer for positive (+D) reading power,
-        // and slightly crisper/cooler for negative (-D) myopic compensation.
         val profile = settings.filterProfile
-        val warmBias = if (power > 0f) (power / 4.5f).coerceIn(0f, 1f) * 0.28f else 0f
-        val coolBias = if (power < 0f) (abs(power) / 6.0f).coerceIn(0f, 1f) * 0.26f else 0f
-
-        val r = (profile.tintRed * (1f - coolBias) + 255f * warmBias + 185f * coolBias)
-            .roundToInt().coerceIn(0, 255)
-        val g = (profile.tintGreen * (1f - warmBias * 0.2f) + 225f * coolBias * 0.25f)
-            .roundToInt().coerceIn(0, 255)
-        val b = (profile.tintBlue * (1f - warmBias * 0.65f) + 255f * coolBias * 0.35f)
-            .roundToInt().coerceIn(0, 255)
-
-        val tintAlpha = (
-            settings.tintIntensity * 0.56f +
-                normalizedPower * 0.08f +
-                settings.clarityContrast * 0.05f +
-                boost * 0.05f
-            ).coerceIn(0f, 0.58f)
-
-        val glareAlpha = (
-            settings.glareDimming * 0.68f +
-                boost * 0.06f
-            ).coerceIn(0f, 0.56f)
-
-        // Peripheral glare-reduction vignette tightens gently at higher prescription strengths
-        val vignetteAlpha = (
-            settings.peripheralVignette * 0.64f +
-                normalizedPower * 0.12f +
-                boost * 0.10f
-            ).coerceIn(0f, 0.68f)
-
-        val innerRadius = (0.76f - normalizedPower * 0.16f - boost * 0.05f).coerceIn(0.46f, 0.80f)
+        val tintAlpha = (settings.tintIntensity * 0.50f + boost * 0.04f).coerceIn(0f, 0.52f)
+        val glareAlpha = (settings.glareDimming * 0.58f + boost * 0.05f).coerceIn(0f, 0.48f)
+        val vignetteAlpha = (settings.peripheralVignette * 0.55f + boost * 0.08f).coerceIn(0f, 0.55f)
+        val innerRadius = (0.78f - normalizedPower * 0.14f - boost * 0.04f).coerceIn(0.50f, 0.82f)
 
         val cylMag = (abs(settings.prescription.cylinderDiopters) / 4.0f).coerceIn(0f, 1f)
-        val astigAlpha = if (cylMag > 0.01f) {
-            (cylMag * 0.16f + if (settings.astigmatismAxisGuide) 0.06f else 0f).coerceIn(0f, 0.24f)
+        val astigAlpha = if (cylMag > 0.01f && settings.astigmatismAxisGuide) {
+            (cylMag * 0.14f).coerceIn(0f, 0.18f)
         } else {
             0f
         }
 
         return FullScreenOpticalRenderState(
-            tintRed = r,
-            tintGreen = g,
-            tintBlue = b,
+            tintRed = profile.tintRed,
+            tintGreen = profile.tintGreen,
+            tintBlue = profile.tintBlue,
             tintAlpha = tintAlpha,
             glareAlpha = glareAlpha,
             vignetteAlpha = vignetteAlpha,

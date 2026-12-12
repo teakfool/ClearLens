@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#0F6E5C</color>
-    <color name="brand_emerald">#0F6E5C</color>
-    <color name="brand_gold">#D97706</color>
-    <color name="surface_ivory">#F6F3EC</color>
+    <color name="ic_launcher_background">#0284C7</color>
+    <color name="brand_sky">#0EA5E9</color>
+    <color name="brand_sky_deep">#0284C7</color>
+    <color name="surface_ice">#F4F9FF</color>
 </resources>

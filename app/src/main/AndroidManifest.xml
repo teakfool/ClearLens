@@ -2,14 +2,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Required for drawing the full-screen optical filter, floating edge capsule, and quick-adjust drawer over all apps -->
+    <!-- Draw full-screen optical clarity layer, edge capsule, and floating drawer over all apps -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
-    <!-- Required to keep the full-screen optical overlay running reliably across apps -->
+    <!-- Adjust real system-wide font size (Settings.System.FONT_SCALE) across browsers & apps -->
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- Keep the overlay service active across apps -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
-    <!-- Required on Android 13+ for the ongoing overlay notification with quick controls -->
+    <!-- Ongoing quick-control notification on Android 13+ -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
@@ -45,7 +50,7 @@
                 android:value="full_screen_prescription_optical_filter_overlay" />
         </service>
 
-        <!-- Optional privacy-first scroll listener: detects TYPE_VIEW_SCROLLED deltas in any app without reading screen text -->
+        <!-- Privacy-first Accessibility Service: controls native GPU full-screen display magnification & scroll-Rx sync without reading screen text -->
         <service
             android:name=".service.ClearLensScrollService"
             android:exported="false"

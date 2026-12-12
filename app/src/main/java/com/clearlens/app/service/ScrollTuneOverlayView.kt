@@ -14,11 +14,8 @@ import com.clearlens.app.model.LensSettings
 import kotlin.math.roundToInt
 
 /**
- * Optional 1-tap full-screen "Scroll-to-Tune" gesture capture sheet.
- *
- * Lets the user scroll up/down anywhere on screen over their current reading app to sweep
- * the full-screen filter prescription from -6.00D to +4.50D in real time (even without enabling
- * Accessibility scroll sync), then tap "Lock Prescription" to return to normal touch-through scrolling.
+ * Optional 1-tap full-screen "Scroll-to-Tune" gesture capture sheet styled in Sky Blue & White
+ * (or Deep Sapphire Dark Mode). Swiping up/down anywhere sweeps prescription, GPU zoom, and font scale live.
  */
 @SuppressLint("ViewConstructor")
 class ScrollTuneOverlayView(
@@ -28,36 +25,32 @@ class ScrollTuneOverlayView(
 ) : FrameLayout(context) {
 
     private val density = resources.displayMetrics.density
+    private val banner: LinearLayout
+    private val kickerText: TextView
     private val diopterText: TextView
     private val subtitleText: TextView
+    private val lockBtn: TextView
     private var lastRawY = 0f
 
     init {
-        setBackgroundColor(Color.argb(18, 15, 110, 92))
+        setBackgroundColor(Color.argb(16, 14, 165, 233))
 
-        val banner = LinearLayout(context).apply {
+        banner = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(20), dp(14), dp(20), dp(14))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 22f * density
-                setColor(Color.argb(242, 26, 33, 32)) // Deep Charcoal Espresso
-                setStroke((1.5f * density).roundToInt(), Color.rgb(245, 185, 66))
-            }
+            setPadding(dp(22), dp(15), dp(22), dp(15))
         }
 
-        banner.addView(TextView(context).apply {
+        kickerText = TextView(context).apply {
             text = "SCROLL ANYWHERE TO TUNE RX"
-            setTextColor(Color.rgb(245, 185, 66))
             textSize = 10.5f
             typeface = Typeface.DEFAULT_BOLD
             letterSpacing = 0.08f
-        })
+        }
+        banner.addView(kickerText)
 
         diopterText = TextView(context).apply {
             text = "+2.00D"
-            setTextColor(Color.rgb(246, 243, 236))
             textSize = 30f
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(2), 0, dp(2))
@@ -65,33 +58,28 @@ class ScrollTuneOverlayView(
         banner.addView(diopterText)
 
         subtitleText = TextView(context).apply {
-            text = "Swipe up for +D • Swipe down for −D"
-            setTextColor(Color.rgb(184, 214, 206))
+            text = "Font 1.45x • Zoom 1.40x • Swipe ↑ +D / ↓ −D"
             textSize = 12f
         }
         banner.addView(subtitleText)
 
-        val lockBtn = TextView(context).apply {
-            text = "Lock & Resume App"
-            setTextColor(Color.rgb(246, 243, 236))
+        lockBtn = TextView(context).apply {
+            text = "Lock & Resume Browsing"
             textSize = 13.5f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setPadding(dp(18), dp(10), dp(18), dp(10))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 999f * density
-                setColor(Color.rgb(15, 110, 92))
-            }
+            setPadding(dp(20), dp(10), dp(20), dp(10))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                topMargin = dp(10)
+                topMargin = dp(11)
             }
             setOnClickListener { onLockAndClose() }
         }
         banner.addView(lockBtn)
+
+        applyTheme(isDark = false)
 
         val lp = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
@@ -100,9 +88,45 @@ class ScrollTuneOverlayView(
         addView(banner, lp)
     }
 
+    fun applyTheme(isDark: Boolean) {
+        if (isDark) {
+            banner.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 24f * density
+                setColor(Color.argb(245, 11, 27, 48))
+                setStroke((1.6f * density).roundToInt(), Color.rgb(56, 189, 248))
+            }
+            kickerText.setTextColor(Color.rgb(56, 189, 248))
+            diopterText.setTextColor(Color.rgb(248, 250, 252))
+            subtitleText.setTextColor(Color.rgb(186, 230, 253))
+            lockBtn.setTextColor(Color.rgb(4, 21, 37))
+            lockBtn.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 999f * density
+                setColor(Color.rgb(56, 189, 248))
+            }
+        } else {
+            banner.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 24f * density
+                setColor(Color.argb(248, 255, 255, 255))
+                setStroke((1.8f * density).roundToInt(), Color.rgb(14, 165, 233))
+            }
+            kickerText.setTextColor(Color.rgb(2, 132, 199))
+            diopterText.setTextColor(Color.rgb(15, 23, 42))
+            subtitleText.setTextColor(Color.rgb(71, 85, 105))
+            lockBtn.setTextColor(Color.WHITE)
+            lockBtn.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 999f * density
+                setColor(Color.rgb(14, 165, 233))
+            }
+        }
+    }
+
     fun bind(settings: LensSettings) {
         diopterText.text = settings.prescription.formattedDiopterBadge()
-        subtitleText.text = "${settings.filterProfile.displayName} • Swipe ↑ +D / ↓ −D"
+        subtitleText.text = "Font ${"%.2f".format(settings.systemFontScale)}x • Zoom ${"%.2f".format(settings.hardwareOpticalZoomScale)}x • Swipe ↑ +D / ↓ −D"
     }
 
     @SuppressLint("ClickableViewAccessibility")

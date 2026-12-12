@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ClearLens</string>
-    <string name="notification_channel_name">ClearLens Full-Screen Filter</string>
-    <string name="notification_channel_desc">Controls for your active ClearLens full-screen optical prescription overlay.</string>
-    <string name="notification_title">ClearLens Filter Active</string>
-    <string name="notification_text">Scroll apps or slide the edge capsule to adjust prescription live.</string>
+    <string name="notification_channel_name">ClearLens Prescription Engine</string>
+    <string name="notification_channel_desc">Controls for your active ClearLens prescription font scaling, optical zoom, and full-screen clarity filter.</string>
+    <string name="notification_title">ClearLens Active</string>
+    <string name="notification_text">System font scaling, GPU optical zoom &amp; full-screen filter active.</string>
     <string name="action_toggle">Toggle</string>
     <string name="action_settings">Settings</string>
     <string name="action_stop">Stop</string>
-    <string name="accessibility_service_label">ClearLens Scroll-Rx Sync</string>
-    <string name="accessibility_service_description">Detects scrolling motion inside apps so ClearLens can dynamically adapt your full-screen optical prescription filter as you scroll. ClearLens cannot read screen content or personal text.</string>
+    <string name="accessibility_service_label">ClearLens Optical Zoom &amp; Scroll-Rx</string>
+    <string name="accessibility_service_description">Powers hardware-accelerated full-screen display magnification and live scroll-linked prescription adjustment across browsers and apps. ClearLens cannot read screen text or personal content.</string>
 </resources>

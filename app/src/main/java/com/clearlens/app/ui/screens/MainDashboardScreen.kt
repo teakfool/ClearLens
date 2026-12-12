@@ -23,12 +23,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.clearlens.app.model.AppThemeMode
 import com.clearlens.app.model.BuiltInPresets
 import com.clearlens.app.model.LensSettings
 import com.clearlens.app.model.OpticalFilterProfile
@@ -61,18 +63,7 @@ import com.clearlens.app.model.OverlayRuntimeState
 import com.clearlens.app.model.ScrollRxMode
 import com.clearlens.app.model.VisionPreset
 import com.clearlens.app.model.WidgetDockSide
-import com.clearlens.app.ui.theme.AmberGold
-import com.clearlens.app.ui.theme.AmberSoft
-import com.clearlens.app.ui.theme.EmeraldDeep
-import com.clearlens.app.ui.theme.EmeraldPrimary
-import com.clearlens.app.ui.theme.EmeraldSoft
-import com.clearlens.app.ui.theme.InkPrimary
-import com.clearlens.app.ui.theme.InkSecondary
-import com.clearlens.app.ui.theme.IvoryCard
-import com.clearlens.app.ui.theme.LinenBackground
-import com.clearlens.app.ui.theme.SandBorder
-import com.clearlens.app.ui.theme.SandSurface
-import com.clearlens.app.ui.theme.TerracottaStop
+import com.clearlens.app.ui.theme.LocalClearLensPalette
 import kotlin.math.roundToInt
 
 @Composable
@@ -80,9 +71,13 @@ fun MainDashboardScreen(
     settings: LensSettings,
     runtimeState: OverlayRuntimeState,
     hasOverlayPermission: Boolean,
-    isAccessibilityScrollEnabled: Boolean,
+    hasSystemFontPermission: Boolean,
+    isAccessibilityEnabled: Boolean,
     onRequestOverlayPermission: () -> Unit,
+    onRequestSystemFontPermission: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
+    onToggleQuickTheme: (Boolean) -> Unit,
+    onSelectThemeMode: (AppThemeMode) -> Unit,
     onLaunchOverlay: () -> Unit,
     onLaunchScrollTune: () -> Unit,
     onStopOverlay: () -> Unit,
@@ -94,9 +89,13 @@ fun MainDashboardScreen(
     onSetAxis: (Int) -> Unit,
     onSetDistance: (Int) -> Unit,
     onSetAutoCalibrate: (Boolean) -> Unit,
+    onSetSystemFontEnabled: (Boolean) -> Unit,
+    onSetSystemFontScale: (Float) -> Unit,
+    onSetGpuZoomEnabled: (Boolean) -> Unit,
+    onSetGpuZoomScale: (Float) -> Unit,
+    onSetColorFilterEnabled: (Boolean) -> Unit,
     onSelectProfile: (OpticalFilterProfile) -> Unit,
     onSetTintIntensity: (Float) -> Unit,
-    onSetClarityContrast: (Float) -> Unit,
     onSetGlareDimming: (Float) -> Unit,
     onSetPeripheralVignette: (Float) -> Unit,
     onSetAstigmatismGuide: (Boolean) -> Unit,
@@ -108,23 +107,24 @@ fun MainDashboardScreen(
     onSetShowHud: (Boolean) -> Unit,
     onResetDefaults: () -> Unit
 ) {
+    val p = LocalClearLensPalette.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var previewEnabled by remember { mutableStateOf(true) }
     var showInfoDialog by remember { mutableStateOf(false) }
 
     if (showInfoDialog) {
-        OpticalInfoDialogV2(onDismiss = { showInfoDialog = false })
+        OpticalInfoDialogV3(onDismiss = { showInfoDialog = false })
     }
 
-    val tabs = listOf("Prescription", "Optical Filter", "Scroll & Widget")
+    val tabs = listOf("Prescription", "Font & Zoom", "Scroll & Theme")
 
     Scaffold(
-        containerColor = LinenBackground,
+        containerColor = p.background,
         bottomBar = {
             Surface(
-                color = IvoryCard,
-                shadowElevation = 10.dp,
-                border = BorderStroke(1.dp, SandBorder)
+                color = p.card,
+                shadowElevation = if (p.isDark) 0.dp else 10.dp,
+                border = BorderStroke(1.dp, p.border)
             ) {
                 Row(
                     modifier = Modifier
@@ -139,8 +139,8 @@ fun MainDashboardScreen(
                             onClick = onLaunchScrollTune,
                             modifier = Modifier.height(52.dp),
                             shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.5.dp, EmeraldPrimary),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = EmeraldPrimary)
+                            border = BorderStroke(1.5.dp, p.skyPrimary),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = p.skyDeep)
                         ) {
                             Icon(Icons.Rounded.SwapVert, contentDescription = null)
                             Spacer(modifier = Modifier.width(6.dp))
@@ -153,13 +153,13 @@ fun MainDashboardScreen(
                                 .height(52.dp),
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = TerracottaStop,
+                                containerColor = p.stopAccent,
                                 contentColor = Color.White
                             )
                         ) {
                             Icon(Icons.Rounded.Stop, contentDescription = null)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Stop Filter", fontSize = 15.5.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Stop & Restore", fontSize = 15.5.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     } else {
                         Button(
@@ -171,15 +171,15 @@ fun MainDashboardScreen(
                                 .height(54.dp),
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = EmeraldPrimary,
-                                contentColor = Color.White
+                                containerColor = p.skyPrimary,
+                                contentColor = p.onSkyPrimary
                             )
                         ) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = if (hasOverlayPermission) {
-                                    "Launch Full-Screen Filter"
+                                    "Launch ClearLens Overlay"
                                 } else {
                                     "Grant Overlay Permission"
                                 },
@@ -198,9 +198,9 @@ fun MainDashboardScreen(
                 .statusBarsPadding()
                 .padding(innerPadding),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            // 1. Clean Optical Studio Top Bar
+            // 1. Clean Light Blue & White Studio Header with 1-Tap Light/Dark Theme Switch
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -212,58 +212,69 @@ fun MainDashboardScreen(
                             Text(
                                 text = "ClearLens",
                                 style = MaterialTheme.typography.headlineMedium,
-                                color = InkPrimary
+                                color = p.inkPrimary
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = if (runtimeState.isServiceRunning) EmeraldSoft else AmberSoft,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (runtimeState.isServiceRunning) EmeraldPrimary else AmberGold
-                                )
+                                color = p.skySoft,
+                                border = BorderStroke(1.dp, p.skyPrimary)
                             ) {
                                 Text(
-                                    text = if (runtimeState.isServiceRunning) "ACTIVE" else "v2.0",
+                                    text = if (runtimeState.isServiceRunning) "ACTIVE" else "v3.0",
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = if (runtimeState.isServiceRunning) EmeraldDeep else Color(0xFF92400E),
+                                    color = p.skyDeep,
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                 )
                             }
                         }
                         Text(
-                            text = "Full-Screen Prescription Filter • Scroll-Rx Engine",
+                            text = "Real System Font, GPU Zoom & Optical Filter",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = InkSecondary
+                            color = p.inkSecondary
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        IconButton(
+                            onClick = { onToggleQuickTheme(p.isDark) },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(p.card)
+                                .border(1.dp, p.border, CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = if (p.isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                contentDescription = "Toggle Light or Dark Theme",
+                                tint = p.skyPrimary
+                            )
+                        }
                         IconButton(
                             onClick = onResetDefaults,
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(IvoryCard)
-                                .border(1.dp, SandBorder, CircleShape)
+                                .background(p.card)
+                                .border(1.dp, p.border, CircleShape)
                         ) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = "Reset defaults", tint = InkSecondary)
+                            Icon(Icons.Rounded.Refresh, contentDescription = "Reset defaults", tint = p.inkSecondary)
                         }
                         IconButton(
                             onClick = { showInfoDialog = true },
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(IvoryCard)
-                                .border(1.dp, SandBorder, CircleShape)
+                                .background(p.card)
+                                .border(1.dp, p.border, CircleShape)
                         ) {
-                            Icon(Icons.Rounded.Info, contentDescription = "How ClearLens works", tint = EmeraldPrimary)
+                            Icon(Icons.Rounded.Info, contentDescription = "How ClearLens works", tint = p.skyDeep)
                         }
                     }
                 }
             }
 
-            // 2. Hero Espresso Optical Stage + Interactive Horizontal Diopter Dial
+            // 2. Hero Midnight Sapphire Optical Stage + Live Font/Zoom Preview & Diopter Dial
             item {
                 OpticalStageHeroCard(
                     settings = settings,
@@ -274,21 +285,27 @@ fun MainDashboardScreen(
                 )
             }
 
-            // 3. Compact Permission & Scroll-Sync Status Strip
+            // 3. 3-Pill Cross-App Permission & Engine Readiness Strip
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    PermissionBadge(
-                        label = if (hasOverlayPermission) "Overlay: Ready" else "Grant Overlay",
+                    EngineStatusPill(
+                        label = if (hasOverlayPermission) "Overlay ✓" else "Overlay",
                         ok = hasOverlayPermission,
                         onClick = if (!hasOverlayPermission) onRequestOverlayPermission else null,
                         modifier = Modifier.weight(1f)
                     )
-                    PermissionBadge(
-                        label = if (isAccessibilityScrollEnabled) "Scroll-Rx: Linked" else "Enable Scroll-Rx",
-                        ok = isAccessibilityScrollEnabled,
+                    EngineStatusPill(
+                        label = if (hasSystemFontPermission) "Font Scale ✓" else "Enable Font",
+                        ok = hasSystemFontPermission,
+                        onClick = onRequestSystemFontPermission,
+                        modifier = Modifier.weight(1f)
+                    )
+                    EngineStatusPill(
+                        label = if (isAccessibilityEnabled) "GPU Zoom ✓" else "Enable Zoom",
+                        ok = isAccessibilityEnabled,
                         onClick = onOpenAccessibilitySettings,
                         modifier = Modifier.weight(1f)
                     )
@@ -299,8 +316,8 @@ fun MainDashboardScreen(
             item {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = SandSurface,
-                    border = BorderStroke(1.dp, SandBorder),
+                    color = p.surfaceSoft,
+                    border = BorderStroke(1.dp, p.border),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -315,7 +332,7 @@ fun MainDashboardScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(if (selected) EmeraldPrimary else Color.Transparent)
+                                    .background(if (selected) p.skyPrimary else Color.Transparent)
                                     .clickable { selectedTab = idx }
                                     .padding(vertical = 10.dp),
                                 contentAlignment = Alignment.Center
@@ -324,7 +341,7 @@ fun MainDashboardScreen(
                                     text = label,
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = if (selected) Color.White else InkSecondary
+                                    color = if (selected) p.onSkyPrimary else p.inkSecondary
                                 )
                             }
                         }
@@ -339,22 +356,22 @@ fun MainDashboardScreen(
                     item {
                         StudioCard(
                             title = "Eyeglass Prescription (Rx)",
-                            subtitle = "Fine-tune Sphere, Reading ADD, Cylinder & Axis in 0.25D steps",
+                            subtitle = "Automatically scales real browser fonts & GPU zoom in 0.25D steps",
                             trailing = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         text = "Auto",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = EmeraldPrimary
+                                        color = p.skyDeep
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Switch(
                                         checked = settings.autoCalibrateFromRx,
                                         onCheckedChange = onSetAutoCalibrate,
                                         colors = SwitchDefaults.colors(
-                                            checkedThumbColor = Color.White,
-                                            checkedTrackColor = EmeraldPrimary
+                                            checkedThumbColor = p.onSkyPrimary,
+                                            checkedTrackColor = p.skyPrimary
                                         )
                                     )
                                 }
@@ -402,8 +419,8 @@ fun MainDashboardScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .clip(RoundedCornerShape(16.dp))
-                                        .background(EmeraldSoft)
-                                        .border(1.dp, EmeraldPrimary.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                                        .background(p.skySoft)
+                                        .border(1.dp, p.skyPrimary.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                                         .padding(12.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
@@ -411,20 +428,20 @@ fun MainDashboardScreen(
                                         text = "EFFECTIVE RX",
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = EmeraldDeep
+                                        color = p.skyDeep
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
                                         text = rx.formattedDiopterBadge(),
                                         fontSize = 22.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = EmeraldPrimary
+                                        color = p.skyPrimary
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "Axis ${rx.axisDegrees}° • ${rx.readingDistanceCm} cm",
+                                        text = "Font ${"%.2f".format(settings.systemFontScale)}x • ${rx.readingDistanceCm} cm",
                                         fontSize = 11.sp,
-                                        color = EmeraldDeep
+                                        color = p.skyDeep
                                     )
                                 }
                             }
@@ -437,7 +454,7 @@ fun MainDashboardScreen(
                                 value = rx.axisDegrees.toFloat(),
                                 valueRange = 0f..180f,
                                 onValueChange = { onSetAxis(it.roundToInt()) },
-                                accentColor = EmeraldPrimary
+                                accentColor = p.skyPrimary
                             )
                             StudioSliderRow(
                                 label = "Holding Distance",
@@ -445,15 +462,15 @@ fun MainDashboardScreen(
                                 value = rx.readingDistanceCm.toFloat(),
                                 valueRange = 20f..50f,
                                 onValueChange = { onSetDistance(it.roundToInt()) },
-                                accentColor = AmberGold
+                                accentColor = p.skyDeep
                             )
                         }
                     }
 
                     item {
                         StudioCard(
-                            title = "Quick Prescription Presets",
-                            subtitle = "Tap any profile to configure your full-screen filter instantly"
+                            title = "Quick Reading Presets",
+                            subtitle = "One-tap prescription profiles calibrated for browsers & apps"
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 BuiltInPresets.all.chunked(2).forEach { pair ->
@@ -465,10 +482,10 @@ fun MainDashboardScreen(
                                             val selected = settings.activePresetId == preset.id
                                             Surface(
                                                 shape = RoundedCornerShape(14.dp),
-                                                color = if (selected) EmeraldSoft else SandSurface,
+                                                color = if (selected) p.skySoft else p.surfaceSoft,
                                                 border = BorderStroke(
                                                     width = if (selected) 1.5.dp else 1.dp,
-                                                    color = if (selected) EmeraldPrimary else SandBorder
+                                                    color = if (selected) p.skyPrimary else p.border
                                                 ),
                                                 modifier = Modifier
                                                     .weight(1f)
@@ -479,12 +496,12 @@ fun MainDashboardScreen(
                                                         text = preset.title,
                                                         fontWeight = FontWeight.ExtraBold,
                                                         fontSize = 14.sp,
-                                                        color = if (selected) EmeraldDeep else InkPrimary
+                                                        color = if (selected) p.skyDeep else p.inkPrimary
                                                     )
                                                     Text(
                                                         text = preset.subtitle,
                                                         fontSize = 11.5.sp,
-                                                        color = InkSecondary
+                                                        color = p.inkSecondary
                                                     )
                                                 }
                                             }
@@ -497,11 +514,97 @@ fun MainDashboardScreen(
                 }
 
                 1 -> {
-                    // TAB 2: OPTICAL FILTER
+                    // TAB 2: FONT & ZOOM (Real Cross-App Browser Font & GPU Magnification!)
                     item {
                         StudioCard(
-                            title = "Full-Screen Optical Tint Profiles",
-                            subtitle = "Applies edge-to-edge across your entire phone display"
+                            title = "System-Wide Font Scaling",
+                            subtitle = "Actually enlarges text in Chrome, browsers, Messages & all apps (auto-restores on Stop)",
+                            trailing = {
+                                Switch(
+                                    checked = settings.systemFontScaleEnabled,
+                                    onCheckedChange = onSetSystemFontEnabled,
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = p.onSkyPrimary,
+                                        checkedTrackColor = p.skyPrimary
+                                    )
+                                )
+                            }
+                        ) {
+                            StudioSliderRow(
+                                label = "Browser & System Font Size",
+                                valueText = "${"%.2f".format(settings.systemFontScale)}x",
+                                value = settings.systemFontScale,
+                                valueRange = 1.00f..2.00f,
+                                onValueChange = onSetSystemFontScale,
+                                accentColor = p.skyPrimary
+                            )
+                            if (!hasSystemFontPermission) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                OutlinedButton(
+                                    onClick = onRequestSystemFontPermission,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.3.dp, p.skyPrimary),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = p.skyDeep)
+                                ) {
+                                    Text("Grant \"Modify System Settings\" for Real Browser Fonts", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        StudioCard(
+                            title = "Hardware Full-Screen GPU Zoom",
+                            subtitle = "Uses Android's native 60–120 fps display magnifier across websites, PDFs & images",
+                            trailing = {
+                                Switch(
+                                    checked = settings.hardwareOpticalZoomEnabled,
+                                    onCheckedChange = onSetGpuZoomEnabled,
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = p.onSkyPrimary,
+                                        checkedTrackColor = p.skyPrimary
+                                    )
+                                )
+                            }
+                        ) {
+                            StudioSliderRow(
+                                label = "Full-Screen Optical Zoom",
+                                valueText = "${"%.2f".format(settings.hardwareOpticalZoomScale)}x",
+                                value = settings.hardwareOpticalZoomScale,
+                                valueRange = 1.00f..3.00f,
+                                onValueChange = onSetGpuZoomScale,
+                                accentColor = p.skyDeep
+                            )
+                            if (!isAccessibilityEnabled) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                OutlinedButton(
+                                    onClick = onOpenAccessibilitySettings,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.3.dp, p.skyPrimary),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = p.skyDeep)
+                                ) {
+                                    Text("Enable ClearLens GPU Zoom & Scroll-Rx Service", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        StudioCard(
+                            title = "Optional Clarity & Glare Veil",
+                            subtitle = "Turn off for pure font + zoom with zero screen tint, or pick a subtle comfort glaze",
+                            trailing = {
+                                Switch(
+                                    checked = settings.colorFilterEnabled,
+                                    onCheckedChange = onSetColorFilterEnabled,
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = p.onSkyPrimary,
+                                        checkedTrackColor = p.skyPrimary
+                                    )
+                                )
+                            }
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OpticalFilterProfile.entries.chunked(2).forEach { pair ->
@@ -510,40 +613,137 @@ fun MainDashboardScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         pair.forEach { profile ->
-                                            val selected = settings.filterProfile == profile
+                                            val selected = settings.filterProfile == profile && settings.colorFilterEnabled
                                             Surface(
                                                 shape = RoundedCornerShape(14.dp),
-                                                color = if (selected) EmeraldSoft else SandSurface,
+                                                color = if (selected) p.skySoft else p.surfaceSoft,
                                                 border = BorderStroke(
-                                                    width = if (selected) 1.5.dp else 1.dp,
-                                                    color = if (selected) EmeraldPrimary else SandBorder
+                                                    if (selected) 1.5.dp else 1.dp,
+                                                    if (selected) p.skyPrimary else p.border
                                                 ),
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .clickable { onSelectProfile(profile) }
                                             ) {
                                                 Row(
-                                                    modifier = Modifier.padding(12.dp),
+                                                    modifier = Modifier.padding(11.dp),
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
                                                     Box(
                                                         modifier = Modifier
-                                                            .size(22.dp)
+                                                            .size(20.dp)
                                                             .clip(CircleShape)
                                                             .background(
                                                                 Color(profile.tintRed, profile.tintGreen, profile.tintBlue)
                                                             )
-                                                            .border(1.dp, InkPrimary.copy(alpha = 0.25f), CircleShape)
+                                                            .border(1.dp, p.inkSecondary.copy(alpha = 0.35f), CircleShape)
                                                     )
-                                                    Spacer(modifier = Modifier.width(9.dp))
+                                                    Spacer(modifier = Modifier.width(8.dp))
                                                     Text(
                                                         text = profile.displayName,
-                                                        fontSize = 13.sp,
+                                                        fontSize = 12.5.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = if (selected) EmeraldDeep else InkPrimary
+                                                        color = if (selected) p.skyDeep else p.inkPrimary
                                                     )
                                                 }
                                             }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            StudioSliderRow(
+                                label = "Tint Depth",
+                                valueText = "${(settings.tintIntensity * 100).roundToInt()}%",
+                                value = settings.tintIntensity,
+                                valueRange = 0f..0.80f,
+                                onValueChange = onSetTintIntensity,
+                                accentColor = p.skyPrimary
+                            )
+                            StudioSliderRow(
+                                label = "Anti-Glare Attenuation",
+                                valueText = "${(settings.glareDimming * 100).roundToInt()}%",
+                                value = settings.glareDimming,
+                                valueRange = 0f..0.70f,
+                                onValueChange = onSetGlareDimming,
+                                accentColor = p.skyDeep
+                            )
+                            StudioSliderRow(
+                                label = "Peripheral Focus Vignette",
+                                valueText = "${(settings.peripheralVignette * 100).roundToInt()}%",
+                                value = settings.peripheralVignette,
+                                valueRange = 0f..0.80f,
+                                onValueChange = onSetPeripheralVignette,
+                                accentColor = p.skyPrimary
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(p.surfaceSoft)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Astigmatism Axis Guide",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.5.sp,
+                                        color = p.inkPrimary
+                                    )
+                                    Text(
+                                        text = "Subtle edge ticks aligned to ${settings.prescription.axisDegrees}°",
+                                        fontSize = 11.5.sp,
+                                        color = p.inkSecondary
+                                    )
+                                }
+                                Switch(
+                                    checked = settings.astigmatismAxisGuide,
+                                    onCheckedChange = onSetAstigmatismGuide,
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = p.onSkyPrimary,
+                                        checkedTrackColor = p.skyPrimary
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+
+                else -> {
+                    // TAB 3: SCROLL & THEME
+                    item {
+                        StudioCard(
+                            title = "App & Widget Theme",
+                            subtitle = "Switch between Light Blue & White or Dark Sapphire across the app and floating controls"
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AppThemeMode.entries.forEach { mode ->
+                                    val selected = settings.themeMode == mode
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (selected) p.skyPrimary else p.surfaceSoft,
+                                        border = BorderStroke(1.dp, if (selected) p.skyPrimary else p.border),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable { onSelectThemeMode(mode) }
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.padding(vertical = 11.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = mode.displayName,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontSize = 13.sp,
+                                                color = if (selected) p.onSkyPrimary else p.inkPrimary
+                                            )
                                         }
                                     }
                                 }
@@ -553,110 +753,18 @@ fun MainDashboardScreen(
 
                     item {
                         StudioCard(
-                            title = "Full-Screen Clarity & Glare Controls",
-                            subtitle = "Fine-tune spectral tint, contrast veil, and peripheral glare reduction"
-                        ) {
-                            StudioSliderRow(
-                                label = "Filter Tint Depth",
-                                valueText = "${(settings.tintIntensity * 100).roundToInt()}%",
-                                value = settings.tintIntensity,
-                                valueRange = 0f..0.80f,
-                                onValueChange = onSetTintIntensity,
-                                accentColor = AmberGold
-                            )
-                            StudioSliderRow(
-                                label = "Optical Clarity & Contrast",
-                                valueText = "${(settings.clarityContrast * 100).roundToInt()}%",
-                                value = settings.clarityContrast,
-                                valueRange = 0f..1f,
-                                onValueChange = onSetClarityContrast,
-                                accentColor = EmeraldPrimary
-                            )
-                            StudioSliderRow(
-                                label = "Anti-Glare Luminance Cut",
-                                valueText = "${(settings.glareDimming * 100).roundToInt()}%",
-                                value = settings.glareDimming,
-                                valueRange = 0f..0.70f,
-                                onValueChange = onSetGlareDimming,
-                                accentColor = AmberGold
-                            )
-                            StudioSliderRow(
-                                label = "Peripheral Focus Vignette",
-                                valueText = "${(settings.peripheralVignette * 100).roundToInt()}%",
-                                value = settings.peripheralVignette,
-                                valueRange = 0f..0.80f,
-                                onValueChange = onSetPeripheralVignette,
-                                accentColor = EmeraldPrimary
-                            )
-
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(SandSurface)
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Astigmatism Meridian Guide",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.5.sp,
-                                        color = InkPrimary
-                                    )
-                                    Text(
-                                        text = "Show subtle edge ticks aligned to Axis ${settings.prescription.axisDegrees}°",
-                                        fontSize = 11.5.sp,
-                                        color = InkSecondary
-                                    )
-                                }
-                                Switch(
-                                    checked = settings.astigmatismAxisGuide,
-                                    onCheckedChange = onSetAstigmatismGuide,
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = Color.White,
-                                        checkedTrackColor = EmeraldPrimary
-                                    )
-                                )
-                            }
-                        }
-                    }
-                }
-
-                else -> {
-                    // TAB 3: SCROLL & WIDGET
-                    item {
-                        StudioCard(
                             title = "Scroll-Linked Prescription Engine",
-                            subtitle = "Scroll naturally inside your phone & apps while ClearLens shifts your filter Rx",
-                            trailing = {
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = if (isAccessibilityScrollEnabled) EmeraldSoft else AmberSoft,
-                                    modifier = Modifier.clickable(onClick = onOpenAccessibilitySettings)
-                                ) {
-                                    Text(
-                                        text = if (isAccessibilityScrollEnabled) "Linked ✓" else "Connect",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = if (isAccessibilityScrollEnabled) EmeraldDeep else Color(0xFF92400E),
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                    )
-                                }
-                            }
+                            subtitle = "Adapt optical zoom & font scaling dynamically while scrolling inside browsers & apps"
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 ScrollRxMode.entries.forEach { mode ->
                                     val selected = settings.scrollRxMode == mode
                                     Surface(
                                         shape = RoundedCornerShape(14.dp),
-                                        color = if (selected) EmeraldSoft else SandSurface,
+                                        color = if (selected) p.skySoft else p.surfaceSoft,
                                         border = BorderStroke(
                                             if (selected) 1.5.dp else 1.dp,
-                                            if (selected) EmeraldPrimary else SandBorder
+                                            if (selected) p.skyPrimary else p.border
                                         ),
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -667,21 +775,21 @@ fun MainDashboardScreen(
                                                 text = mode.displayName,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 fontSize = 14.sp,
-                                                color = if (selected) EmeraldDeep else InkPrimary
+                                                color = if (selected) p.skyDeep else p.inkPrimary
                                             )
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(
                                                 text = mode.description,
                                                 fontSize = 12.sp,
                                                 lineHeight = 16.sp,
-                                                color = InkSecondary
+                                                color = p.inkSecondary
                                             )
                                         }
                                     }
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
 
                             StudioSliderRow(
                                 label = "Scroll-to-Rx Sensitivity",
@@ -689,7 +797,7 @@ fun MainDashboardScreen(
                                 value = settings.scrollSensitivity,
                                 valueRange = 0.10f..1.0f,
                                 onValueChange = onSetScrollSensitivity,
-                                accentColor = EmeraldPrimary
+                                accentColor = p.skyPrimary
                             )
                             StudioSliderRow(
                                 label = "Live App-Scroll Diopter Span",
@@ -697,30 +805,15 @@ fun MainDashboardScreen(
                                 value = settings.scrollDiopterSpan,
                                 valueRange = 0.50f..3.00f,
                                 onValueChange = onSetScrollDiopterSpan,
-                                accentColor = AmberGold
+                                accentColor = p.skyDeep
                             )
-
-                            if (!isAccessibilityScrollEnabled) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                OutlinedButton(
-                                    onClick = onOpenAccessibilitySettings,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(14.dp),
-                                    border = BorderStroke(1.2.dp, EmeraldPrimary),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = EmeraldPrimary)
-                                ) {
-                                    Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Enable ClearLens Scroll-Rx Sync in Settings", fontWeight = FontWeight.Bold)
-                                }
-                            }
                         }
                     }
 
                     item {
                         StudioCard(
                             title = "Floating Edge Capsule Widget",
-                            subtitle = "Slide vertically on the capsule to dial Rx, tap for bottom drawer, long-press to move"
+                            subtitle = "Slide vertically to adjust Rx, tap to open drawer, long-press to move"
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -730,8 +823,8 @@ fun MainDashboardScreen(
                                     val selected = settings.widgetDockSide == side
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = if (selected) EmeraldPrimary else SandSurface,
-                                        border = BorderStroke(1.dp, if (selected) EmeraldPrimary else SandBorder),
+                                        color = if (selected) p.skyPrimary else p.surfaceSoft,
+                                        border = BorderStroke(1.dp, if (selected) p.skyPrimary else p.border),
                                         modifier = Modifier
                                             .weight(1f)
                                             .clickable { onSetDockSide(side) }
@@ -744,14 +837,14 @@ fun MainDashboardScreen(
                                                 text = side.displayName,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 13.sp,
-                                                color = if (selected) Color.White else InkPrimary
+                                                color = if (selected) p.onSkyPrimary else p.inkPrimary
                                             )
                                         }
                                     }
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
 
                             StudioSliderRow(
                                 label = "Capsule Opacity",
@@ -759,14 +852,14 @@ fun MainDashboardScreen(
                                 value = settings.widgetOpacity,
                                 valueRange = 0.22f..0.95f,
                                 onValueChange = onSetWidgetOpacity,
-                                accentColor = EmeraldPrimary
+                                accentColor = p.skyPrimary
                             )
 
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(SandSurface)
+                                    .background(p.surfaceSoft)
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -776,20 +869,20 @@ fun MainDashboardScreen(
                                         text = "Top Diopter HUD Toast",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.5.sp,
-                                        color = InkPrimary
+                                        color = p.inkPrimary
                                     )
                                     Text(
-                                        text = "Briefly show active Rx pill while scrolling",
+                                        text = "Show live Rx, font & zoom pill while scrolling",
                                         fontSize = 11.5.sp,
-                                        color = InkSecondary
+                                        color = p.inkSecondary
                                     )
                                 }
                                 Switch(
                                     checked = settings.showDiopterHud,
                                     onCheckedChange = onSetShowHud,
                                     colors = SwitchDefaults.colors(
-                                        checkedThumbColor = Color.White,
-                                        checkedTrackColor = EmeraldPrimary
+                                        checkedThumbColor = p.onSkyPrimary,
+                                        checkedTrackColor = p.skyPrimary
                                     )
                                 )
                             }
@@ -804,35 +897,37 @@ fun MainDashboardScreen(
 }
 
 @Composable
-private fun PermissionBadge(
+private fun EngineStatusPill(
     label: String,
     ok: Boolean,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
+    val p = LocalClearLensPalette.current
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = if (ok) EmeraldSoft else AmberSoft,
-        border = BorderStroke(1.dp, if (ok) EmeraldPrimary.copy(alpha = 0.5f) else AmberGold),
+        shape = RoundedCornerShape(13.dp),
+        color = if (ok) p.skySoft else p.warningBg,
+        border = BorderStroke(1.dp, if (ok) p.skyPrimary.copy(alpha = 0.6f) else p.warningAccent),
         modifier = modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
             Icon(
                 imageVector = if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
                 contentDescription = null,
-                tint = if (ok) EmeraldPrimary else AmberGold,
-                modifier = Modifier.size(15.dp)
+                tint = if (ok) p.skyDeep else p.warningAccent,
+                modifier = Modifier.size(14.dp)
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = label,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (ok) EmeraldDeep else Color(0xFF92400E)
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (ok) p.skyDeep else p.warningInk,
+                maxLines = 1
             )
         }
     }

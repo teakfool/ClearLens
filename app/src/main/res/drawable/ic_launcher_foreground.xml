@@ -3,26 +3,43 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Concentric optical lens aperture ring -->
+    <!-- Subtle luminous sky-blue inner backdrop circle -->
     <path
-        android:fillColor="#26F6F3EC"
-        android:strokeColor="#F6F3EC"
-        android:strokeWidth="4.5"
-        android:pathData="M24,54a30,30 0 1,0 60,0a30,30 0 1,0 -60,0" />
-    <!-- Inner golden prescription dial arc -->
+        android:fillColor="#26FFFFFF"
+        android:pathData="M54,18a36,36 0 1,0 0,72a36,36 0 1,0 0,-72z" />
+    <!-- Left optical eyeglass lens -->
     <path
-        android:strokeColor="#F5B942"
-        android:strokeWidth="4.2"
+        android:fillColor="#38E0F2FE"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.4"
+        android:pathData="M22,55a14.5,14.5 0 1,0 29,0a14.5,14.5 0 1,0 -29,0" />
+    <!-- Right optical eyeglass lens -->
+    <path
+        android:fillColor="#38E0F2FE"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.4"
+        android:pathData="M57,55a14.5,14.5 0 1,0 29,0a14.5,14.5 0 1,0 -29,0" />
+    <!-- Sleek optical bridge -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.0"
         android:strokeLineCap="round"
-        android:pathData="M34,46 A22,22 0 0,1 74,46" />
-    <!-- Center focus reticle dot -->
+        android:pathData="M50.5,52 Q54,47 57.5,52" />
+    <!-- Specular glass sheen arcs -->
     <path
-        android:fillColor="#F6F3EC"
-        android:pathData="M48,54a6,6 0 1,0 12,0a6,6 0 1,0 -12,0" />
-    <!-- Vertical scroll ticks -->
-    <path
-        android:strokeColor="#F5B942"
-        android:strokeWidth="3.2"
+        android:strokeColor="#E0F2FE"
+        android:strokeWidth="2.4"
         android:strokeLineCap="round"
-        android:pathData="M54,32 L54,39 M54,69 L54,76" />
+        android:pathData="M29,48 Q33,44.5 39,46" />
+    <path
+        android:strokeColor="#E0F2FE"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M64,48 Q68,44.5 74,46" />
+    <!-- Precision optical + focus spark above bridge -->
+    <path
+        android:strokeColor="#BAE6FD"
+        android:strokeWidth="3.0"
+        android:strokeLineCap="round"
+        android:pathData="M54,28 L54,37 M49.5,32.5 L58.5,32.5" />
 </vector>

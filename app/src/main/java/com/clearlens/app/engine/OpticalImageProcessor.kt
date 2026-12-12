@@ -17,7 +17,7 @@ object OpticalImageProcessor {
         val contrastBoost: Float = 0.25f,
         val cylinderDiopters: Float = 0.0f,
         val axisDegrees: Int = 90,
-        val filterProfile: OpticalFilterProfile = OpticalFilterProfile.WARM_BOOK,
+        val filterProfile: OpticalFilterProfile = OpticalFilterProfile.CRYSTAL_CLEAR,
         val tintIntensity: Float = 0.0f,
         val glareDimming: Float = 0.0f
     )

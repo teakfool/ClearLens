@@ -10,13 +10,14 @@ import org.junit.Test
 class PrescriptionCalculatorTest {
 
     @Test
-    fun higherPositiveDiopterProducesStrongerFullScreenClarityAndVignette() {
+    fun higherPositiveDiopterProducesLargerSystemFontAndOpticalZoom() {
         val mild = PrescriptionCalculator.calibrate(EyeglassPrescription(sphereDiopters = 1.00f))
         val strong = PrescriptionCalculator.calibrate(EyeglassPrescription(sphereDiopters = 3.25f))
 
-        assertTrue("Stronger +D should increase clarity", strong.clarityContrast > mild.clarityContrast)
-        assertTrue("Stronger +D should increase tint", strong.tintIntensity > mild.tintIntensity)
-        assertTrue("Stronger +D should increase peripheral glare vignette", strong.peripheralVignette > mild.peripheralVignette)
+        assertTrue("Stronger +D should increase system font scale", strong.systemFontScale > mild.systemFontScale)
+        assertTrue("Stronger +D should increase hardware optical zoom", strong.hardwareOpticalZoomScale > mild.hardwareOpticalZoomScale)
+        assertTrue("System font scale should stay within Android 1.0..2.0 bounds", strong.systemFontScale in 1.0f..2.0f)
+        assertTrue("Hardware zoom should stay within 1.0..3.0 bounds", strong.hardwareOpticalZoomScale in 1.0f..3.0f)
     }
 
     @Test
@@ -28,22 +29,19 @@ class PrescriptionCalculatorTest {
             EyeglassPrescription(sphereDiopters = 2.50f, readingAddDiopters = 0.00f)
         )
 
-        assertEquals(equivalent.clarityContrast, combined.clarityContrast, 0.001f)
-        assertEquals(equivalent.peripheralVignette, combined.peripheralVignette, 0.001f)
+        assertEquals(equivalent.systemFontScale, combined.systemFontScale, 0.001f)
+        assertEquals(equivalent.hardwareOpticalZoomScale, combined.hardwareOpticalZoomScale, 0.001f)
     }
 
     @Test
-    fun computeRenderStateRespondsToDiopterAndScrollBoost() {
-        val low = PrescriptionCalculator.computeRenderState(
-            LensSettings(prescription = EyeglassPrescription(sphereDiopters = 0.50f))
-        )
-        val high = PrescriptionCalculator.computeRenderState(
-            LensSettings(prescription = EyeglassPrescription(sphereDiopters = 3.50f)),
-            transientScrollBoost = 0.6f
+    fun disablingColorFilterProducesZeroTintAndVignette() {
+        val state = PrescriptionCalculator.computeRenderState(
+            LensSettings(colorFilterEnabled = false, tintIntensity = 0.50f, glareDimming = 0.40f)
         )
 
-        assertTrue("Higher diopter + scroll boost should increase vignette alpha", high.vignetteAlpha > low.vignetteAlpha)
-        assertTrue("Higher diopter should tighten inner focus radius", high.vignetteInnerRadiusFraction < low.vignetteInnerRadiusFraction)
+        assertEquals(0f, state.tintAlpha, 0.0001f)
+        assertEquals(0f, state.glareAlpha, 0.0001f)
+        assertEquals(0f, state.vignetteAlpha, 0.0001f)
     }
 
     @Test

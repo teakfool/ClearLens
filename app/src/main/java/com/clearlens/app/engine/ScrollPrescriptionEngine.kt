@@ -85,7 +85,7 @@ class ScrollPrescriptionEngine {
                 ScrollAdjustmentResult(
                     updatedSettings = updated,
                     dynamicBoost = 0.35f,
-                    hudLabel = "${updated.prescription.formattedDiopterBadge()} • ${updated.filterProfile.shortName}"
+                    hudLabel = "${updated.prescription.formattedDiopterBadge()} • Font ${"%.2f".format(updated.systemFontScale)}x • Zoom ${"%.2f".format(updated.hardwareOpticalZoomScale)}x"
                 )
             }
         }
@@ -119,7 +119,7 @@ class ScrollPrescriptionEngine {
         return ScrollAdjustmentResult(
             updatedSettings = next,
             dynamicBoost = 0f,
-            hudLabel = "$directionArrow ${next.prescription.formattedDiopterBadge()} • ${next.filterProfile.displayName}"
+            hudLabel = "$directionArrow ${next.prescription.formattedDiopterBadge()} • Font ${"%.2f".format(next.systemFontScale)}x • Zoom ${"%.2f".format(next.hardwareOpticalZoomScale)}x"
         )
     }
 

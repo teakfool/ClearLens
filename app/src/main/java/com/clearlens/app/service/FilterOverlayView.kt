@@ -15,14 +15,11 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * Full-screen, edge-to-edge, 100% touch-through optical prescription filter overlay.
+ * Full-screen, edge-to-edge, 100% touch-through optical clarity & glare filter overlay.
  *
- * Covers the entire display without intercepting touches so users can freely scroll and interact
- * with any app while ClearLens continuously modulates:
- * 1. Prescription-coupled spectral warmth / blue-light tint across the entire screen.
- * 2. Full-screen anti-glare luminance attenuation.
- * 3. Radial peripheral focus vignette (softly reduces peripheral glare to aid center clarity).
- * 4. Subtle directional astigmatism gradient aligned to the user's Cylinder Axis.
+ * Works alongside real system-wide font scaling (`SystemFontScaleManager`) and native GPU
+ * full-screen display magnification (`ClearLensScrollService`) — and can be set to Crystal Clear
+ * or toggled off completely if the user wants pure font/zoom enlargement with zero color tint.
  */
 class FilterOverlayView(context: Context) : View(context) {
 
@@ -36,7 +33,7 @@ class FilterOverlayView(context: Context) : View(context) {
     private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 2f * resources.displayMetrics.density
-        color = Color.argb(95, 15, 110, 92)
+        color = Color.argb(115, 14, 165, 233) // Optical Sky Blue
     }
 
     fun updateState(settings: LensSettings, scrollBoost: Float) {
@@ -48,7 +45,7 @@ class FilterOverlayView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val s = currentSettings
-        if (!s.isFilterEnabled) return
+        if (!s.isFilterEnabled || !s.colorFilterEnabled) return
 
         val w = width.toFloat()
         val h = height.toFloat()
@@ -56,35 +53,32 @@ class FilterOverlayView(context: Context) : View(context) {
 
         val state = PrescriptionCalculator.computeRenderState(s, dynamicScrollBoost)
 
-        // 1. Full-screen diopter-coupled optical tint layer
-        val tintAlphaInt = (state.tintAlpha * 255f).toInt().coerceIn(0, 160)
-        if (tintAlphaInt > 0) {
+        val tintAlphaInt = (state.tintAlpha * 255f).toInt().coerceIn(0, 140)
+        if (tintAlphaInt > 2) {
             tintPaint.color = Color.argb(tintAlphaInt, state.tintRed, state.tintGreen, state.tintBlue)
             canvas.drawRect(0f, 0f, w, h, tintPaint)
         }
 
-        // 2. Full-screen anti-glare luminance attenuation
-        val glareAlphaInt = (state.glareAlpha * 255f).toInt().coerceIn(0, 155)
-        if (glareAlphaInt > 0) {
-            glarePaint.color = Color.argb(glareAlphaInt, 10, 16, 15)
+        val glareAlphaInt = (state.glareAlpha * 255f).toInt().coerceIn(0, 130)
+        if (glareAlphaInt > 2) {
+            glarePaint.color = Color.argb(glareAlphaInt, 8, 18, 32)
             canvas.drawRect(0f, 0f, w, h, glarePaint)
         }
 
-        // 3. Radial optical focus vignette across the full screen (reduces peripheral glare)
-        val vignetteAlphaInt = (state.vignetteAlpha * 255f).toInt().coerceIn(0, 185)
+        val vignetteAlphaInt = (state.vignetteAlpha * 255f).toInt().coerceIn(0, 150)
         if (vignetteAlphaInt > 4) {
             val cx = w * 0.5f
             val cy = h * 0.48f
             val outerRadius = hypot(w * 0.58f, h * 0.58f)
-            val innerStop = state.vignetteInnerRadiusFraction.coerceIn(0.35f, 0.85f)
+            val innerStop = state.vignetteInnerRadiusFraction.coerceIn(0.45f, 0.85f)
             vignettePaint.shader = RadialGradient(
                 cx,
                 cy,
                 outerRadius,
                 intArrayOf(
                     Color.TRANSPARENT,
-                    Color.argb((vignetteAlphaInt * 0.25f).toInt(), 12, 22, 20),
-                    Color.argb(vignetteAlphaInt, 8, 16, 14)
+                    Color.argb((vignetteAlphaInt * 0.20f).toInt(), 8, 22, 38),
+                    Color.argb(vignetteAlphaInt, 6, 16, 30)
                 ),
                 floatArrayOf(0f, innerStop, 1f),
                 Shader.TileMode.CLAMP
@@ -92,8 +86,7 @@ class FilterOverlayView(context: Context) : View(context) {
             canvas.drawRect(0f, 0f, w, h, vignettePaint)
         }
 
-        // 4. Subtle astigmatism meridian sweep aligned to Cylinder Axis
-        val astigAlphaInt = (state.astigmatismSweepAlpha * 255f).toInt().coerceIn(0, 70)
+        val astigAlphaInt = (state.astigmatismSweepAlpha * 255f).toInt().coerceIn(0, 55)
         if (astigAlphaInt > 2) {
             val rad = Math.toRadians(state.axisDegrees.toDouble())
             val dx = (cos(rad) * w * 0.5f).toFloat()
@@ -106,9 +99,9 @@ class FilterOverlayView(context: Context) : View(context) {
                 cx + dx,
                 cy + dy,
                 intArrayOf(
-                    Color.argb(astigAlphaInt, 15, 110, 92),
+                    Color.argb(astigAlphaInt, 14, 165, 233),
                     Color.TRANSPARENT,
-                    Color.argb(astigAlphaInt, 15, 110, 92)
+                    Color.argb(astigAlphaInt, 14, 165, 233)
                 ),
                 floatArrayOf(0f, 0.5f, 1f),
                 Shader.TileMode.CLAMP
@@ -116,7 +109,6 @@ class FilterOverlayView(context: Context) : View(context) {
             canvas.drawRect(0f, 0f, w, h, astigPaint)
         }
 
-        // Optional subtle optical meridian tick indicators along screen border
         if (s.astigmatismAxisGuide) {
             val tick = 14f * resources.displayMetrics.density
             val cx = w * 0.5f

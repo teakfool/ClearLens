@@ -15,20 +15,23 @@ import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import com.clearlens.app.model.LensSettings
-import com.clearlens.app.model.OpticalFilterProfile
 import com.clearlens.app.model.ScrollRxMode
 import kotlin.math.roundToInt
 
 /**
- * Redesigned ClearLens v2.0 Bottom-Anchored Floating Drawer Sheet.
+ * Bottom-Anchored Floating Control Drawer styled in Crisp Light Blue & White
+ * (automatically adapting to Dark Mode when selected).
  *
- * Uses the Warm Ivory & Deep Optical Emerald palette and anchors near the bottom of the display
- * so the upper ~60% of the active app stays open while the user adjusts their full-screen
- * prescription filter in real time.
+ * Gives instant on-the-fly control over:
+ * - Master prescription diopter dial (`-6.00D` to `+4.50D`)
+ * - Real Cross-App toggles: **System Font Scale**, **GPU Full-Screen Zoom**, and **Clarity Filter**
+ * - Scroll-Rx behavior (`App Scroll`, `Focus Boost`, `Capsule Dial`)
+ * - Live sliders for **System Font Size (`1.0x–2.0x`)** and **Full-Screen GPU Zoom (`1.0x–3.0x`)**
  */
 @SuppressLint("ViewConstructor")
 class FloatingMenuView(
     context: Context,
+    private val isDarkTheme: Boolean,
     private val callbacks: Callbacks
 ) : FrameLayout(context) {
 
@@ -36,10 +39,12 @@ class FloatingMenuView(
         fun onToggleEnabled(enabled: Boolean)
         fun onStepSphere(delta: Float)
         fun onSetSphere(diopters: Float)
+        fun onToggleSystemFont(enabled: Boolean)
+        fun onToggleGpuZoom(enabled: Boolean)
+        fun onToggleColorFilter(enabled: Boolean)
         fun onSelectScrollMode(mode: ScrollRxMode)
-        fun onSelectProfile(profile: OpticalFilterProfile)
-        fun onTintChanged(value: Float)
-        fun onVignetteChanged(value: Float)
+        fun onFontScaleChanged(scale: Float)
+        fun onGpuZoomChanged(scale: Float)
         fun onEnterScrollTuneMode()
         fun onOpenFullSettings()
         fun onStopOverlay()
@@ -52,43 +57,44 @@ class FloatingMenuView(
     private val diopterBadge: TextView
     private val enabledSwitch: Switch
     private val diopterSeekBar: SeekBar
-    private val scrollModeButtons = mutableMapOf<ScrollRxMode, TextView>()
-    private val profileSwatches = mutableMapOf<OpticalFilterProfile, LinearLayout>()
-    private val tintValueText: TextView
-    private val tintSeekBar: SeekBar
-    private val vignetteValueText: TextView
-    private val vignetteSeekBar: SeekBar
 
-    private val emerald = Color.rgb(15, 110, 92)
-    private val emeraldSoft = Color.rgb(225, 242, 236)
-    private val ivorySurface = Color.argb(248, 250, 247, 240)
-    private val cardSand = Color.rgb(241, 236, 224)
-    private val borderSand = Color.rgb(218, 209, 190)
-    private val inkPrimary = Color.rgb(23, 31, 30)
-    private val inkSecondary = Color.rgb(91, 102, 98)
-    private val amberGold = Color.rgb(200, 100, 40)
+    private val fontToggleChip: TextView
+    private val zoomToggleChip: TextView
+    private val tintToggleChip: TextView
+
+    private val scrollModeButtons = mutableMapOf<ScrollRxMode, TextView>()
+
+    private val fontValueText: TextView
+    private val fontSeekBar: SeekBar
+    private val zoomValueText: TextView
+    private val zoomSeekBar: SeekBar
+
+    // Light Blue & White (or Deep Sapphire Dark) semantic colors
+    private val skyPrimary = if (isDarkTheme) Color.rgb(56, 189, 248) else Color.rgb(14, 165, 233)
+    private val skyDeep = if (isDarkTheme) Color.rgb(125, 211, 252) else Color.rgb(2, 132, 199)
+    private val skySoft = if (isDarkTheme) Color.rgb(16, 48, 82) else Color.rgb(224, 242, 254)
+    private val sheetBg = if (isDarkTheme) Color.argb(248, 12, 28, 48) else Color.argb(250, 255, 255, 255)
+    private val surfaceSoft = if (isDarkTheme) Color.rgb(21, 42, 69) else Color.rgb(239, 246, 255)
+    private val borderColor = if (isDarkTheme) Color.rgb(36, 68, 108) else Color.rgb(203, 226, 248)
+    private val inkPrimary = if (isDarkTheme) Color.rgb(248, 250, 252) else Color.rgb(15, 23, 42)
+    private val inkSecondary = if (isDarkTheme) Color.rgb(148, 163, 184) else Color.rgb(71, 85, 105)
+    private val onPrimary = if (isDarkTheme) Color.rgb(4, 21, 37) else Color.WHITE
 
     init {
         val sheet = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundedBg(
-                fillColor = ivorySurface,
-                strokeColor = emerald,
-                radiusDp = 24f,
-                strokeDp = 1.6f
-            )
+            background = roundedBg(sheetBg, skyPrimary, 24f, 1.6f)
             setPadding(dp(16), dp(10), dp(16), dp(14))
         }
 
-        // Top sheet drag handle
-        val handle = View(context).apply {
-            background = roundedBg(borderSand, borderSand, 99f, 0f)
+        // Top handle
+        sheet.addView(View(context).apply {
+            background = roundedBg(borderColor, borderColor, 99f, 0f)
             layoutParams = LinearLayout.LayoutParams(dp(42), dp(4)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 bottomMargin = dp(10)
             }
-        }
-        sheet.addView(handle)
+        })
 
         // Header Row
         val header = LinearLayout(context).apply {
@@ -100,31 +106,29 @@ class FloatingMenuView(
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         titleWrap.addView(TextView(context).apply {
-            text = "ClearLens Full-Screen Filter"
+            text = "ClearLens Controls"
             setTextColor(inkPrimary)
             textSize = 15.5f
             typeface = Typeface.DEFAULT_BOLD
         })
         titleWrap.addView(TextView(context).apply {
-            text = "Slide dial or scroll app to adjust Rx"
+            text = "Real font scale, GPU zoom & clarity"
             setTextColor(inkSecondary)
-            textSize = 11.5f
+            textSize = 11f
         })
         header.addView(titleWrap)
 
         diopterBadge = TextView(context).apply {
             text = "+2.00D"
-            setTextColor(Color.WHITE)
-            textSize = 13f
+            setTextColor(onPrimary)
+            textSize = 12.5f
             typeface = Typeface.DEFAULT_BOLD
-            background = roundedBg(emerald, emerald, 99f, 0f)
+            background = roundedBg(skyPrimary, skyPrimary, 99f, 0f)
             setPadding(dp(10), dp(5), dp(10), dp(5))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                marginEnd = dp(8)
-            }
+            ).apply { marginEnd = dp(8) }
         }
         header.addView(diopterBadge)
 
@@ -140,10 +144,8 @@ class FloatingMenuView(
             setTextColor(inkSecondary)
             textSize = 15f
             gravity = Gravity.CENTER
-            background = roundedBg(cardSand, borderSand, 11f, 1f)
-            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply {
-                marginStart = dp(6)
-            }
+            background = roundedBg(surfaceSoft, borderColor, 11f, 1f)
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginStart = dp(6) }
             setOnClickListener { callbacks.onDismissMenu() }
         }
         header.addView(closeBtn)
@@ -151,16 +153,15 @@ class FloatingMenuView(
 
         sheet.addView(spacer(10))
 
-        // Tactile Prescription Dial Bar (−0.25D | Slider | +0.25D)
+        // Prescription Dial Bar
         val dialBox = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = roundedBg(cardSand, borderSand, 14f, 1f)
+            background = roundedBg(surfaceSoft, borderColor, 14f, 1f)
             setPadding(dp(8), dp(7), dp(8), dp(7))
         }
-        val minusBtn = stepPill("−0.25") { callbacks.onStepSphere(-0.25f) }
+        dialBox.addView(stepPill("−0.25") { callbacks.onStepSphere(-0.25f) })
         diopterSeekBar = SeekBar(context).apply {
-            // 42 steps of 0.25D spanning -6.00D (0) to +4.50D (42)
             max = 42
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = dp(4)
@@ -168,24 +169,40 @@ class FloatingMenuView(
             }
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                    if (fromUser && !isBinding) {
-                        val sphere = -6.00f + progress * 0.25f
-                        callbacks.onSetSphere(sphere)
-                    }
+                    if (fromUser && !isBinding) callbacks.onSetSphere(-6.00f + progress * 0.25f)
                 }
                 override fun onStartTrackingTouch(sb: SeekBar?) = Unit
                 override fun onStopTrackingTouch(sb: SeekBar?) = Unit
             })
         }
-        val plusBtn = stepPill("+0.25") { callbacks.onStepSphere(+0.25f) }
-        dialBox.addView(minusBtn)
         dialBox.addView(diopterSeekBar)
-        dialBox.addView(plusBtn)
+        dialBox.addView(stepPill("+0.25") { callbacks.onStepSphere(+0.25f) })
         sheet.addView(dialBox)
 
         sheet.addView(spacer(9))
 
-        // Scroll-Rx Mode Segmented Selector
+        // Real Cross-App Optical Engine Toggles (System Font | GPU Zoom | Clarity Filter)
+        val engineRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fontToggleChip = toggleChip("Font Scale") {
+            callbacks.onToggleSystemFont(fontToggleChip.tag != true)
+        }
+        zoomToggleChip = toggleChip("GPU Zoom") {
+            callbacks.onToggleGpuZoom(zoomToggleChip.tag != true)
+        }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(6) }
+        tintToggleChip = toggleChip("Clarity Veil") {
+            callbacks.onToggleColorFilter(tintToggleChip.tag != true)
+        }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(6) }
+        engineRow.addView(fontToggleChip)
+        engineRow.addView(zoomToggleChip)
+        engineRow.addView(tintToggleChip)
+        sheet.addView(engineRow)
+
+        sheet.addView(spacer(8))
+
+        // Scroll-Rx Mode Row
         val modeRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -193,10 +210,10 @@ class FloatingMenuView(
         ScrollRxMode.entries.forEachIndexed { idx, mode ->
             val btn = TextView(context).apply {
                 text = mode.shortName
-                textSize = 11.5f
+                textSize = 11f
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
-                setPadding(dp(4), dp(7), dp(4), dp(7))
+                setPadding(dp(4), dp(6), dp(4), dp(6))
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (idx > 0) marginStart = dp(6)
                 }
@@ -207,77 +224,40 @@ class FloatingMenuView(
         }
         sheet.addView(modeRow)
 
-        sheet.addView(spacer(9))
-
-        // Optical Filter Swatch Row (6 circular optical lens chips)
-        val swatchRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        OpticalFilterProfile.entries.forEachIndexed { idx, profile ->
-            val chip = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(4), dp(6), dp(4), dp(6))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    if (idx > 0) marginStart = dp(4)
-                }
-                setOnClickListener { callbacks.onSelectProfile(profile) }
-            }
-            val dot = View(context).apply {
-                background = roundedBg(
-                    Color.rgb(profile.tintRed, profile.tintGreen, profile.tintBlue),
-                    Color.argb(120, 23, 31, 30),
-                    99f,
-                    1f
-                )
-                layoutParams = LinearLayout.LayoutParams(dp(20), dp(20))
-            }
-            val label = TextView(context).apply {
-                text = profile.shortName
-                textSize = 9.5f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(inkPrimary)
-                gravity = Gravity.CENTER
-                setPadding(0, dp(3), 0, 0)
-            }
-            chip.addView(dot)
-            chip.addView(label)
-            profileSwatches[profile] = chip
-            swatchRow.addView(chip)
-        }
-        sheet.addView(swatchRow)
-
         sheet.addView(spacer(8))
 
-        // Compact 2-Slider Row (Tint Depth & Focus Vignette)
-        val tintRow = createCompactSlider("Filter Depth", 80) { p -> callbacks.onTintChanged(p / 100f) }
-        tintValueText = tintRow.valueLabel
-        tintSeekBar = tintRow.seekBar
-        sheet.addView(tintRow.container)
+        // Live Sliders for Real System Font Scale & Native GPU Optical Zoom
+        val fontSlider = createCompactSlider("System Font Size (All Apps)", 100) { p ->
+            callbacks.onFontScaleChanged(1.00f + p / 100f)
+        }
+        fontValueText = fontSlider.valueLabel
+        fontSeekBar = fontSlider.seekBar
+        sheet.addView(fontSlider.container)
 
-        val vigRow = createCompactSlider("Anti-Glare Vignette", 80) { p -> callbacks.onVignetteChanged(p / 100f) }
-        vignetteValueText = vigRow.valueLabel
-        vignetteSeekBar = vigRow.seekBar
-        sheet.addView(vigRow.container)
+        val zoomSlider = createCompactSlider("Full-Screen GPU Optical Zoom", 200) { p ->
+            callbacks.onGpuZoomChanged(1.00f + p / 100f)
+        }
+        zoomValueText = zoomSlider.valueLabel
+        zoomSeekBar = zoomSlider.seekBar
+        sheet.addView(zoomSlider.container)
 
         sheet.addView(spacer(10))
 
-        // Footer Action Bar (Scroll-to-Tune | Full App | Stop)
+        // Footer Action Bar
         val footer = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        val tuneBtn = footerButton("Scroll Tune", emerald, Color.WHITE, emerald) {
+        val tuneBtn = footerButton("Scroll Tune", skyPrimary, onPrimary, skyPrimary) {
             callbacks.onEnterScrollTuneMode()
         }
-        val appBtn = footerButton("Full App", emeraldSoft, emerald, emerald) {
+        val appBtn = footerButton("Full App", skySoft, skyDeep, skyPrimary) {
             callbacks.onOpenFullSettings()
-        }.apply {
-            (layoutParams as LinearLayout.LayoutParams).marginStart = dp(6)
-        }
-        val stopBtn = footerButton("Stop", Color.rgb(253, 236, 232), Color.rgb(185, 56, 36), Color.rgb(218, 120, 102)) {
+        }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(6) }
+        val stopBg = if (isDarkTheme) Color.rgb(66, 24, 34) else Color.rgb(254, 242, 242)
+        val stopText = if (isDarkTheme) Color.rgb(251, 113, 133) else Color.rgb(220, 38, 38)
+        val stopStroke = if (isDarkTheme) Color.rgb(190, 56, 78) else Color.rgb(252, 165, 165)
+        val stopBtn = footerButton("Stop", stopBg, stopText, stopStroke) {
             callbacks.onStopOverlay()
-        }.apply {
-            (layoutParams as LinearLayout.LayoutParams).marginStart = dp(6)
-        }
+        }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(6) }
+
         footer.addView(tuneBtn)
         footer.addView(appBtn)
         footer.addView(stopBtn)
@@ -299,36 +279,52 @@ class FloatingMenuView(
         try {
             enabledSwitch.isChecked = settings.isFilterEnabled
             diopterBadge.text = settings.prescription.formattedDiopterBadge()
+            diopterSeekBar.progress = ((settings.prescription.sphereDiopters + 6.00f) * 4f).roundToInt().coerceIn(0, 42)
 
-            val progress = ((settings.prescription.sphereDiopters + 6.00f) * 4f).roundToInt().coerceIn(0, 42)
-            diopterSeekBar.progress = progress
+            bindToggleChip(fontToggleChip, "Font ${"%.2f".format(settings.systemFontScale)}x", settings.systemFontScaleEnabled)
+            bindToggleChip(zoomToggleChip, "Zoom ${"%.1f".format(settings.hardwareOpticalZoomScale)}x", settings.hardwareOpticalZoomEnabled)
+            bindToggleChip(tintToggleChip, "Tint ${if (settings.colorFilterEnabled) "ON" else "OFF"}", settings.colorFilterEnabled)
 
             scrollModeButtons.forEach { (mode, btn) ->
                 val selected = settings.scrollRxMode == mode
-                btn.setTextColor(if (selected) Color.WHITE else inkPrimary)
+                btn.setTextColor(if (selected) onPrimary else inkPrimary)
                 btn.background = if (selected) {
-                    roundedBg(emerald, emerald, 10f, 1f)
+                    roundedBg(skyPrimary, skyPrimary, 10f, 1f)
                 } else {
-                    roundedBg(cardSand, borderSand, 10f, 1f)
+                    roundedBg(surfaceSoft, borderColor, 10f, 1f)
                 }
             }
 
-            profileSwatches.forEach { (profile, chip) ->
-                val selected = settings.filterProfile == profile
-                chip.background = if (selected) {
-                    roundedBg(emeraldSoft, emerald, 12f, 1.4f)
-                } else {
-                    roundedBg(cardSand, borderSand, 12f, 0.8f)
-                }
-            }
+            fontValueText.text = "${"%.2f".format(settings.systemFontScale)}x"
+            fontSeekBar.progress = ((settings.systemFontScale - 1.00f) * 100f).roundToInt().coerceIn(0, 100)
 
-            tintValueText.text = "${(settings.tintIntensity * 100).roundToInt()}%"
-            tintSeekBar.progress = (settings.tintIntensity * 100).roundToInt().coerceIn(0, 80)
-
-            vignetteValueText.text = "${(settings.peripheralVignette * 100).roundToInt()}%"
-            vignetteSeekBar.progress = (settings.peripheralVignette * 100).roundToInt().coerceIn(0, 80)
+            zoomValueText.text = "${"%.2f".format(settings.hardwareOpticalZoomScale)}x"
+            zoomSeekBar.progress = ((settings.hardwareOpticalZoomScale - 1.00f) * 100f).roundToInt().coerceIn(0, 200)
         } finally {
             isBinding = false
+        }
+    }
+
+    private fun toggleChip(label: String, onClick: () -> Unit): TextView {
+        return TextView(context).apply {
+            text = label
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(7), dp(4), dp(7))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun bindToggleChip(chip: TextView, label: String, active: Boolean) {
+        chip.text = label
+        chip.tag = active
+        chip.setTextColor(if (active) skyDeep else inkSecondary)
+        chip.background = if (active) {
+            roundedBg(skySoft, skyPrimary, 10f, 1.3f)
+        } else {
+            roundedBg(surfaceSoft, borderColor, 10f, 0.9f)
         }
     }
 
@@ -356,7 +352,7 @@ class FloatingMenuView(
         })
         val valueLabel = TextView(context).apply {
             text = ""
-            setTextColor(amberGold)
+            setTextColor(skyDeep)
             textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
         }
@@ -380,11 +376,11 @@ class FloatingMenuView(
     private fun stepPill(label: String, onClick: () -> Unit): TextView {
         return TextView(context).apply {
             text = label
-            setTextColor(emerald)
+            setTextColor(skyDeep)
             textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            background = roundedBg(Color.WHITE, emerald, 10f, 1.1f)
+            background = roundedBg(sheetBg, skyPrimary, 10f, 1.1f)
             setPadding(dp(10), dp(7), dp(10), dp(7))
             setOnClickListener { onClick() }
         }
@@ -415,9 +411,7 @@ class FloatingMenuView(
             shape = GradientDrawable.RECTANGLE
             cornerRadius = radiusDp * density
             setColor(fillColor)
-            if (strokeDp > 0f) {
-                setStroke((strokeDp * density).roundToInt(), strokeColor)
-            }
+            if (strokeDp > 0f) setStroke((strokeDp * density).roundToInt(), strokeColor)
         }
     }
 
